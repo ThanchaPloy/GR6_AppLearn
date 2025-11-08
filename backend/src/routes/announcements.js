@@ -4,6 +4,19 @@ import pbAuth from '../middlewares/pbAuth.js';
 
 const router = express.Router();
 
+// List announcements for a class (MUST be before /:id route)
+router.get('/class/:classId', async (req, res) => {
+	try {
+		const list = await pbAdmin.collection('announcements').getFullList({
+			filter: `class = "${req.params.classId}"`,
+			sort: '-created',
+		});
+		res.json({ success: true, items: list });
+	} catch (e) {
+		res.status(500).json({ success: false, message: e?.message || String(e) });
+	}
+});
+
 // Create an announcement (teacher/admin)
 router.post('/', pbAuth, async (req, res) => {
 	try {
@@ -20,19 +33,6 @@ router.post('/', pbAuth, async (req, res) => {
 		});
 		
 		res.status(201).json({ success: true, announcement: record });
-	} catch (e) {
-		res.status(500).json({ success: false, message: e?.message || String(e) });
-	}
-});
-
-// List announcements for a class
-router.get('/class/:classId', async (req, res) => {
-	try {
-		const list = await pbAdmin.collection('announcements').getFullList({
-			filter: `class = "${req.params.classId}"`,
-			sort: '-created',
-		});
-		res.json({ success: true, items: list });
 	} catch (e) {
 		res.status(500).json({ success: false, message: e?.message || String(e) });
 	}
