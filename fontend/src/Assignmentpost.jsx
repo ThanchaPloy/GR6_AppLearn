@@ -1,40 +1,65 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import "./teacher-home.css";
 import TeacherSidebar from './TeacherSidebar'
+import UserProfile from './UserProfile'
 
 export default function ClassroomAssignments() {
   const navigate = useNavigate();
+  const [assignments, setAssignments] = useState([]);
 
-  // โปรไฟล์ / Logout (เหมือนหน้าอื่น ๆ)
-  const [showProfile, setShowProfile] = useState(false);
-  const handleLogout = () => {
-    localStorage.removeItem("role");
-    setShowProfile(false);
-    navigate("/login");
-  };
+  // โหลดข้อมูล assignments จาก localStorage
+  useEffect(() => {
+    try {
+      const savedAssignments = localStorage.getItem('assignments');
+      if (savedAssignments) {
+        const assignmentsData = JSON.parse(savedAssignments);
+        console.log('Loaded assignments from localStorage:', assignmentsData);
+        
+        // แปลงข้อมูลให้เป็นรูปแบบที่ใช้ใน UI
+        const formattedAssignments = assignmentsData.map(assign => ({
+          id: assign.id,
+          title: assign.title,
+          subtitle: `Due ${assign.due_date ? new Date(assign.due_date).toLocaleDateString('en-GB', { 
+            day: '2-digit', month: 'short', year: 'numeric' 
+          }) : 'No due date'}, ${assign.due_time || '23:59'}`,
+          stats: { 
+            turnedIn: 0, 
+            assigned: 0, 
+            graded: 0 
+          },
+        }));
+        
+        setAssignments(formattedAssignments);
+      } else {
+        console.log('No assignments found in localStorage, using fallback data');
+        // ข้อมูลสำรอง
+        setAssignments([
+          {
+            id: 42,
+            title: "Matrix",
+            subtitle: "Math - Due 10 Oct. 2025, 23:59",
+            stats: { turnedIn: 0, assigned: 0, graded: 0 },
+          },
+          {
+            id: 41,
+            title: "Matrix",
+            subtitle: "Math - Reviewed",
+            stats: { turnedIn: 2, assigned: 2, graded: 2 },
+          },
+        ]);
+      }
+    } catch (error) {
+      console.error('Error loading assignments:', error);
+      setAssignments([]);
+    }
+  }, []);
 
   const IconBtn = ({ title, onClick, children }) => (
     <button className="th-iconbtn" title={title} aria-label={title} onClick={onClick}>
       {children ?? <span className="th-icon-placeholder">◎</span>}
     </button>
   );
-
-  // ตัวอย่างข้อมูล Assignment
-  const items = [
-    {
-      id: 42,
-      title: "Matrix",
-      subtitle: "Math - Due 10 Oct. 2025, 23:59",
-      stats: { turnedIn: 0, assigned: 0, graded: 0 },
-    },
-    {
-      id: 41,
-      title: "Matrix",
-      subtitle: "Math - Reviewed",
-      stats: { turnedIn: 2, assigned: 2, graded: 2 },
-    },
-  ];
 
   const Row = ({ item }) => (
     <div
@@ -110,23 +135,8 @@ export default function ClassroomAssignments() {
       <main className="th-main th-main-rel">
         {/* Topbar: ใช้โปรไฟล์ขวาบน */}
         <div className="th-topbar" style={{ justifyContent: "flex-end" }}>
-          <button className="th-avatar" title="profile" onClick={() => setShowProfile((v) => !v)}>
-            🙂
-          </button>
+          <UserProfile />
         </div>
-
-        {showProfile && (
-          <>
-            <div className="th-profile-backdrop" onClick={() => setShowProfile(false)} />
-            <div className="th-profile-pop">
-              <div className="th-profile-title">Profile</div>
-              <div className="th-profile-row">Role: Teacher</div>
-              <button className="th-btn-logout" onClick={handleLogout}>
-                Logout
-              </button>
-            </div>
-          </>
-        )}
 
         {/* Tabs */}
         <div style={{ display: "flex", gap: 18, margin: "6px 0 16px" }}>
@@ -177,9 +187,18 @@ export default function ClassroomAssignments() {
 
         {/* รายการ Assignments */}
         <div style={{ display: "grid", gap: 10, width: "96%" }}>
-          {items.map((it) => (
+          {assignments.length > 0 ? assignments.map((it) => (
             <Row key={it.id} item={it} />
-          ))}
+          )) : (
+            <div style={{ 
+              textAlign: 'center', 
+              color: '#ffffff', 
+              opacity: 0.7, 
+              padding: '40px' 
+            }}>
+              No assignments found
+            </div>
+          )}
         </div>
       </main>
     </div>

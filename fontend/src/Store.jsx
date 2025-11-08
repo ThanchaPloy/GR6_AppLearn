@@ -2,6 +2,8 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import "./teacher-home.css"; // ใช้สไตล์หลักเดียวกับหน้าอื่น
+import StudentSidebar from './StudentSidebar'
+import UserProfile from './UserProfile'
 
 export default function Store() {
   const navigate = useNavigate();
@@ -53,32 +55,30 @@ export default function Store() {
   const isOwned = (id) => owned.includes(id);
 
   return (
-    <div
-      className="th-root th-root-rel"
-      style={{ display: "grid", gridTemplateColumns: "72px 1fr", gap: 16 }}
-    >
-      {/* ==== Sidebar ==== */}
-      <aside className="th-sidebar">
-        <div className="th-sidebar-top">
-          <button className="th-iconbtn" title="Home" onClick={() => navigate("/student")}>🏠</button>
-          <button className="th-iconbtn" title="Assignments" onClick={() => navigate("/assignments")}>📝</button>
-          <button className="th-iconbtn" title="Quiz" onClick={() => navigate("/quiz")}>❓</button>
-          <button className="th-iconbtn" title="Shop" onClick={() => navigate("/store")}>🛒</button>
-          <button className="th-iconbtn" title="Settings" onClick={() => navigate("/settings")}>⚙️</button>
-        </div>
-      </aside>
+    <div className="th-root">
+      {/* ==== Student Sidebar ==== */}
+      <StudentSidebar />
 
       {/* ==== Main ==== */}
       <main
         className="th-main"
         style={{
           paddingRight: 24,
+        }}
+      >
+        {/* Topbar */}
+        <div className="th-topbar" style={{ justifyContent: "flex-end" }}>
+          <UserProfile />
+        </div>
+
+        {/* Store Content Grid */}
+        <div style={{
           display: "grid",
           gridTemplateColumns: "2fr 1fr",
           gap: 20,
-        }}
-      >
-        {/* ==== ส่วนซ้าย: Tabs + Items ==== */}
+          marginTop: 16
+        }}>
+          {/* ==== ส่วนซ้าย: Tabs + Items ==== */}
         <div>
           <div
             style={{
@@ -269,6 +269,7 @@ export default function Store() {
             </button>
           )}
         </div>
+        </div> {/* Close grid container */}
       </main>
 
       {/* ==== Modal ยืนยันซื้อ ==== */}

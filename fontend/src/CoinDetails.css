@@ -1,0 +1,383 @@
+/* CoinDetails.css */
+.coin-details-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+}
+
+.coin-details-modal {
+  background: white;
+  border-radius: 16px;
+  max-width: 600px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+}
+
+.coin-details-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 25px;
+  border-bottom: 1px solid #e5e7eb;
+  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+  border-radius: 16px 16px 0 0;
+}
+
+.coin-details-header h2 {
+  margin: 0;
+  color: white;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.close-btn {
+  background: rgba(255, 255, 255, 0.2);
+  border: none;
+  color: white;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 1.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s ease;
+}
+
+.close-btn:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.coin-details-content {
+  padding: 25px;
+}
+
+/* Loading และ Error States */
+.coin-details-loading, .coin-details-error {
+  text-align: center;
+  padding: 40px 20px;
+}
+
+.loading-spinner {
+  width: 40px;
+  height: 40px;
+  border: 4px solid #f3f3f3;
+  border-top: 4px solid #fbbf24;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin: 0 auto 20px;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.coin-details-error {
+  background: #fee2e2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  color: #dc2626;
+  margin: 20px;
+}
+
+.retry-btn {
+  background: #dc2626;
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 6px;
+  cursor: pointer;
+  margin-top: 10px;
+}
+
+/* สรุปเหรียญ */
+.coin-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: linear-gradient(135deg, #fff7ed 0%, #fed7aa 100%);
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 25px;
+  border: 1px solid #fdba74;
+}
+
+.total-coins {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.coins-amount {
+  font-size: 2.5rem;
+  font-weight: 800;
+  color: #ea580c;
+  margin-bottom: 4px;
+}
+
+.coins-label {
+  color: #9a3412;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.coins-stats {
+  display: flex;
+  gap: 20px;
+}
+
+.stat-item {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.stat-value {
+  font-size: 1.8rem;
+  font-weight: bold;
+  color: #ea580c;
+  margin-bottom: 2px;
+}
+
+.stat-label {
+  color: #9a3412;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+/* แยกตามประเภท */
+.coins-breakdown {
+  margin-bottom: 25px;
+}
+
+.coins-breakdown h3 {
+  color: #374151;
+  margin-bottom: 15px;
+  font-size: 1.2rem;
+}
+
+.source-types {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.source-type-card {
+  display: flex;
+  align-items: center;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 15px;
+  transition: all 0.2s ease;
+}
+
+.source-type-card:hover {
+  background: #f3f4f6;
+  border-color: #d1d5db;
+}
+
+.source-icon {
+  font-size: 1.5rem;
+  margin-right: 15px;
+}
+
+.source-info {
+  flex: 1;
+}
+
+.source-name {
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 2px;
+}
+
+.source-details {
+  font-size: 0.85rem;
+  color: #6b7280;
+}
+
+.source-coins {
+  font-weight: bold;
+  color: #ea580c;
+  font-size: 1.1rem;
+}
+
+/* แยกตามวิชา */
+.coins-by-class {
+  margin-bottom: 25px;
+}
+
+.coins-by-class h3 {
+  color: #374151;
+  margin-bottom: 15px;
+  font-size: 1.2rem;
+}
+
+.class-coins {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 15px;
+}
+
+.class-coin-card {
+  background: white;
+  border: 2px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 15px;
+  text-align: center;
+  transition: all 0.2s ease;
+}
+
+.class-coin-card:hover {
+  border-color: #fbbf24;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
+
+.class-name {
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 8px;
+  font-size: 0.9rem;
+}
+
+.class-coin-amount {
+  font-size: 1.4rem;
+  font-weight: bold;
+  color: #ea580c;
+  margin-bottom: 4px;
+}
+
+.class-count {
+  font-size: 0.8rem;
+  color: #6b7280;
+}
+
+/* เหรียญที่ได้ล่าสุด */
+.recent-earnings {
+  margin-bottom: 25px;
+}
+
+.recent-earnings h3 {
+  color: #374151;
+  margin-bottom: 15px;
+  font-size: 1.2rem;
+}
+
+.earnings-list {
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.earning-item {
+  display: flex;
+  align-items: center;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 8px;
+  transition: all 0.2s ease;
+}
+
+.earning-item:hover {
+  background: #f3f4f6;
+}
+
+.earning-icon {
+  font-size: 1.3rem;
+  margin-right: 12px;
+}
+
+.earning-info {
+  flex: 1;
+}
+
+.earning-title {
+  font-weight: 500;
+  color: #374151;
+  margin-bottom: 2px;
+  font-size: 0.9rem;
+}
+
+.earning-details {
+  display: flex;
+  gap: 10px;
+  font-size: 0.75rem;
+  color: #6b7280;
+}
+
+.earning-coins {
+  font-weight: bold;
+  color: #16a34a;
+  font-size: 0.95rem;
+}
+
+/* Actions */
+.coin-details-actions {
+  text-align: center;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.refresh-btn {
+  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+  color: white;
+  border: none;
+  padding: 12px 24px;
+  border-radius: 20px;
+  cursor: pointer;
+  font-size: 0.95rem;
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+
+.refresh-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .coin-details-modal {
+    margin: 10px;
+    max-height: 95vh;
+  }
+  
+  .coin-summary {
+    flex-direction: column;
+    gap: 15px;
+  }
+  
+  .coins-stats {
+    justify-content: center;
+  }
+  
+  .class-coins {
+    grid-template-columns: 1fr;
+  }
+  
+  .earning-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  
+  .earning-coins {
+    align-self: flex-end;
+  }
+}

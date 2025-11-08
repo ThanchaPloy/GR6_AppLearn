@@ -1,43 +1,53 @@
-import React, { useMemo } from "react";
-import { useNavigate } from "react-router-dom";
-
-/**
- * Storage schema
- */
-const STUDENTS_KEY = "class_students";
-const G_ASSIGN_KEY = "grade_assignments";
-const G_QUIZ_KEY   = "grade_quizzes";
-
-// ---------- helpers: load or seed ----------
-function seedIfEmpty() {
-  if (!localStorage.getItem(STUDENTS_KEY)) {
-    const students = [
-      { id: 1, name: "Keroro Sashimi", avatar: "🟣" },
-      { id: 2, name: "Mami Poko",      avatar: "🟦" },
-    ];
-    localStorage.setItem(STUDENTS_KEY, JSON.stringify(students));
-  }
-  if (!localStorage.getItem(G_ASSIGN_KEY)) {
-    const assigns = [{ id: "a_matrix", title: "Matrix", max: 10, scores: { 1: 10, 2: 10 } }];
-    localStorage.setItem(G_ASSIGN_KEY, JSON.stringify(assigns));
-  }
-  if (!localStorage.getItem(G_QUIZ_KEY)) {
-    const quizzes = [{ id: "q_matrix", title: "Matrix", max: 10, scores: { 1: 8, 2: 7 } }];
-    localStorage.setItem(G_QUIZ_KEY, JSON.stringify(quizzes));
-  }
-}
-function lsParse(key, fallback) {
-  try { const v = JSON.parse(localStorage.getItem(key) || "null"); return v ?? fallback; }
-  catch { return fallback; }
-}
+import React, { useMemo, useState, useEffect } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
+import UserProfile from './UserProfile'
+import apiFetch from './api'
 
 export default function Grades() {
   const navigate = useNavigate();
-  seedIfEmpty();
+  const location = useLocation();
+  const classId = location.state?.classId || localStorage.getItem('activeClassId');
 
-  const students   = lsParse(STUDENTS_KEY, []);
-  const assignSets = lsParse(G_ASSIGN_KEY, []);
-  const quizSets   = lsParse(G_QUIZ_KEY,   []);
+  const [students, setStudents] = useState([]);
+  const [assignSets, setAssignSets] = useState([]);
+  const [quizSets, setQuizSets] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  // Load real data from backend API
+  useEffect(() => {
+    if (!classId) {
+      console.log('[Grades] No classId found');
+      setLoading(false);
+      return;
+    }
+
+    console.log('[Grades] Loading data for classId:', classId);
+
+    let mounted = true;
+    (async () => {
+      try {
+        // ดึงข้อมูลคะแนนผ่าน backend API
+        const response = await apiFetch(`/grades/class/${classId}`);
+        console.log('[Grades] API response status:', response.status);
+        
+        if (!response.ok) throw new Error('Failed to load grades');
+        const data = await response.json();
+        console.log('[Grades] Received data:', data);
+
+        if (!mounted) return;
+
+        setStudents(data.students);
+        setAssignSets(data.assignSets);
+        setQuizSets(data.quizSets);
+      } catch (err) {
+        console.error('Failed to load grades:', err);
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    })();
+
+    return () => { mounted = false; };
+  }, [classId]);
 
   const assignSubtitle = assignSets[0]?.title || "All";
   const quizSubtitle   = quizSets[0]?.title   || "All";
@@ -74,17 +84,40 @@ export default function Grades() {
     };
   }, [rows]);
 
+  if (loading) {
+    return (
+      <div className="g-wrap">
+        <Style />
+        <div style={{ textAlign: 'center', padding: '60px 20px', color: '#fff' }}>
+          Loading grades...
+        </div>
+      </div>
+    );
+  }
+
+  if (!classId) {
+    return (
+      <div className="g-wrap">
+        <Style />
+        <div style={{ textAlign: 'center', padding: '60px 20px', color: '#fff' }}>
+          No class selected. Please go back to classroom.
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="g-wrap">
       <Style />
 
-      {/* Top bar: Back (left) + Grades centered */}
+      {/* Top bar: Back (left) + Grades centered + Profile (right) */}
       <div className="g-topbar">
         <button className="g-back" onClick={() => navigate("/classroom")} aria-label="Back to Classroom">
           ← Back
         </button>
         <div className="g-title">Grades</div>
         <div className="g-spacer" />
+        <UserProfile />
       </div>
 
       <div className="g-tableCard">
@@ -139,6 +172,16 @@ export default function Grades() {
 }
 
 function fmt(n){ return (Number.isFinite(n) ? n : 0).toString().replace(/\.00$/, ""); }
+
+// Generate consistent emoji from string (like user ID)
+function getEmojiFromString(str) {
+  const emojis = ['🟣', '🟦', '🟢', '🟡', '🟠', '🔴', '⭐', '💙', '💚', '💛', '🌟', '✨'];
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = str.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return emojis[Math.abs(hash) % emojis.length];
+}
 
 function Style(){
   return (

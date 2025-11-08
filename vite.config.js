@@ -14,10 +14,13 @@ export default defineConfig({
   plugins: [react(), tailwindcss],
   // dev server proxy so frontend can call /api and reach backend
   server: {
-    port: 5173,
+    // Allow overriding the dev server port with the PORT environment variable
+    port: process.env.PORT ? Number(process.env.PORT) : 5173,
+    // keep strictPort behavior, but allow users to override via PORT
+    strictPort: true,
     proxy: {
-      '/api': {
-  // default backend port: 3002. You can override with BACKEND_URL env var.
+    '/api': {
+  // Backend port: 3002 (fixed)
   target: process.env.BACKEND_URL || 'http://localhost:3002',
         changeOrigin: true,
         secure: false,

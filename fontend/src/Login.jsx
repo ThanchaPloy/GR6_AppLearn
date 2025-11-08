@@ -32,7 +32,17 @@ export default function Login() {
       if (token) {
         setAuthToken(token);
         const role = (data?.user?.role) || localStorage.getItem('role') || 'teacher';
+        const userId = data?.user?.id || data?.user?._id || data?.userId;
+        const userName = data?.user?.name || data?.user?.username || data?.user?.email || 'User';
+        
         localStorage.setItem('role', role);
+        localStorage.setItem('userRole', role); // เพิ่มสำหรับ ProtectedRoute
+        localStorage.setItem('userId', userId);
+        localStorage.setItem('currentUserId', userId); // สำหรับ comments
+        localStorage.setItem('userName', userName);
+        localStorage.setItem('currentUserName', userName); // สำหรับ comments
+        
+        console.log('[Login] User info saved:', { role, userId, userName });
         console.log('[Login] resolved role -> navigate target', role === 'student' ? '/student' : '/teacher');
         // navigate immediately on success
         if (role === 'student') navigate('/student'); else navigate('/teacher');

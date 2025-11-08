@@ -98,12 +98,32 @@
 }
 .th-section{ font-size: 13px; }
 .th-card-foot{
-  height: 42px; display:flex; align-items:center;
-  justify-content: space-between; padding: 0 12px 10px;
+  height: 50px; 
+  display:flex; 
+  align-items:center;
+  justify-content: space-between; 
+  padding: 0 12px;
 }
-.th-card-actions{ display:flex; gap:10px; }
+.th-card-actions{ 
+  display:flex; 
+  gap:8px; 
+  align-items: center;
+}
 .th-delete{
-  font-size: 18px; background: transparent; border:0; cursor:pointer; color:#8B8B8B;
+  font-size: 20px; 
+  background: transparent; 
+  border:0; 
+  cursor:pointer; 
+  color:#EF4444;
+  padding: 4px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.th-delete:hover{
+  color:#DC2626;
+  transform: scale(1.1);
 }
 
 /* Modal */
@@ -333,4 +353,45 @@
   padding: 10px 16px !important;
   font-weight: 700 !important;
   box-shadow: 0 8px 22px rgba(239,68,68,.35) !important;
+}
+
+/* Profile Buttons */
+.th-btn-logout{
+  margin-top: 12px;
+  padding: 10px 16px;
+  background: #ff4757;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 600;
+  width: 100%;
+}
+.th-btn-logout:hover{
+  background: #ff3838;
+}
+
+.th-btn-coins {
+  margin-top: 8px;
+  padding: 8px 14px;
+  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 600;
+  width: 100%;
+  transition: all 0.2s ease;
+}
+
+.th-btn-coins:hover:not(:disabled) {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  transform: translateY(-1px);
+}
+
+.th-btn-coins:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }

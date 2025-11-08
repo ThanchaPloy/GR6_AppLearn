@@ -1,0 +1,347 @@
+/* ===== CLASSROOM.CSS - สำหรับหน้า Classroom (ฟีด/โพสต์) ===== */
+
+:root{
+  --bg: #8FB6FF;
+  --card: #FFFFFF;
+  --text: #2F2F2F;
+  --sub: #64748B;
+  --bar: #FFFFFF;
+  --shadow: 0 12px 28px rgba(0,0,0,0.15);
+}
+
+/* Layout */
+.th-root{
+  min-height: 100vh;
+  background: var(--bg);
+  display: flex;
+}
+.th-root-rel { position: relative; }
+
+/* Sidebar */
+.th-sidebar{
+  width: 64px;
+  background: var(--bar);
+  border-top-right-radius: 24px;
+  border-bottom-right-radius: 24px;
+  margin: 10px 0;
+  padding: 18px 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 4px 0 16px rgba(0,0,0,0.08);
+}
+.th-sidebar-top{ display:grid; gap:18px; }
+
+/* Icon button */
+.th-iconbtn{
+  width: 36px; 
+  height: 36px;
+  display: grid; 
+  place-items: center;
+  background: #fff;
+  border: 1px solid rgba(0,0,0,0.08);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.th-iconbtn:hover{ filter: brightness(0.98); }
+.th-icon-placeholder{ font-size: 18px; line-height: 1; }
+
+/* Main */
+.th-main{ 
+  flex:1; 
+  padding: 22px 0 22px 28px; /* เอา padding-right ออก */
+  max-width: 100%;
+}
+.th-main-rel { position: relative; }
+
+/* Top bar */
+.th-topbar{
+  display:flex; 
+  justify-content:flex-end; 
+  gap:14px; 
+  margin-bottom:10px;
+  align-items:center;
+}
+
+/* Avatar */
+.th-avatar{
+  width:28px; 
+  height:28px; 
+  border-radius:16px;
+  background:#A3E887; 
+  display:grid; 
+  place-items:center;
+  cursor:pointer; 
+  border:0;
+}
+.th-avatar:hover{ filter: brightness(0.98); }
+
+/* Card - สำหรับโพสต์/ฟีด (ไม่มี grid, ใช้แบบ full-width) */
+.th-card{
+  width: 100%;
+  background: var(--card);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  margin-bottom: 18px;
+}
+
+/* Card สำหรับ fluid layout */
+.th-card--fluid {
+  width: 100% !important;
+  max-width: none !important;
+}
+.th-card--fluid.padded {
+  padding: 16px;
+  border-radius: 16px;
+}
+
+/* Layout grid สำหรับหน้า Classroom */
+.classroom-layout {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 20px;
+  align-items: start;
+  margin-top: 14px;
+  padding-right: 28px; /* เพิ่ม padding-right ที่นี่แทน */
+}
+
+.classroom-sidebar {
+  display: grid;
+  gap: 14px;
+  position: sticky;
+  top: 14px;
+}
+
+.classroom-feed {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+  max-width: 100%;
+}
+
+/* Input */
+.th-input{
+  background: rgba(255,255,255,.65);
+  border: 0; 
+  border-radius: 18px; 
+  padding: 12px 16px; 
+  font-size: 16px; 
+  outline: none;
+}
+
+/* Modal */
+.th-modal-backdrop{
+  position: fixed; 
+  inset: 0; 
+  background: rgba(15,23,42,.38);
+  display: grid; 
+  place-items: center;
+  z-index: 10000;
+  backdrop-filter: blur(1.5px);
+}
+
+.th-modal{
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 480px; 
+  border-radius: 22px; 
+  background: var(--bg);
+  box-shadow: var(--shadow); 
+  overflow: hidden;
+  z-index: 10001;
+}
+
+.th-modal-sm{ width: 360px; }
+
+.th-modal-title{
+  padding: 18px; 
+  text-align: center; 
+  color: #1F2937; 
+  font-size: 18px; 
+  font-weight: 600;
+}
+
+.th-modal-body{ 
+  padding: 0 20px 16px; 
+  display:grid; 
+  gap:12px; 
+}
+
+.th-modal-actions{ 
+  display:flex; 
+  gap:10px; 
+  justify-content:flex-end;
+  padding: 0 20px 16px;
+}
+
+/* Buttons */
+.th-btn-cancel{
+  color: #111827 !important;
+  background: linear-gradient(180deg,#ffffff,#f3f4f6) !important;
+  border: 1px solid #e5e7eb !important;
+  padding: 10px 16px !important;
+  border-radius: 12px !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+}
+.th-btn-cancel:hover { filter: brightness(1.03); }
+
+.th-btn-save {
+  color: #fff !important;
+  background: linear-gradient(180deg, #6366f1, #4f46e5) !important;
+  border: 0 !important;
+  padding: 10px 16px !important;
+  border-radius: 12px !important;
+  font-weight: 700 !important;
+  box-shadow: 0 8px 22px rgba(79,70,229,.35) !important;
+  cursor: pointer;
+}
+.th-btn-save:hover { filter: brightness(1.05); }
+
+.th-btn-danger {
+  color: #fff !important;
+  background: linear-gradient(180deg,#ef4444,#dc2626) !important;
+  border-radius: 12px !important;
+  padding: 10px 16px !important;
+  font-weight: 700 !important;
+  box-shadow: 0 8px 22px rgba(239,68,68,.35) !important;
+  cursor: pointer;
+}
+.th-btn-danger:hover { filter: brightness(1.05); }
+
+.th-btn-link{
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: #111827;
+  font-weight: 600;
+  cursor: pointer;
+}
+.th-btn-link:hover{ text-decoration: underline; }
+
+/* Profile popover */
+.th-profile-backdrop{
+  position:absolute; 
+  inset:0;
+  background: transparent;
+  z-index: 4;
+}
+.th-profile-pop{
+  position:absolute; 
+  top:6px; 
+  right:0;
+  width: 220px;
+  background:#fff; 
+  border-radius:14px;
+  box-shadow: 0 12px 28px rgba(0,0,0,0.15);
+  padding: 14px;
+  z-index: 5;
+}
+.th-profile-title{
+  font-weight:600; 
+  color:#1F2937; 
+  margin-bottom:8px; 
+  text-align:left;
+}
+.th-profile-row{
+  font-size:14px; 
+  color:#475569; 
+  margin-bottom:12px;
+}
+
+/* Profile buttons */
+.th-btn-logout{
+  margin-top: 12px;
+  padding: 10px 16px;
+  background: #ff4757;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 600;
+  width: 100%;
+}
+.th-btn-logout:hover{
+  background: #ff3838;
+}
+
+.th-btn-coins {
+  margin-top: 8px;
+  padding: 8px 14px;
+  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 600;
+  width: 100%;
+  transition: all 0.2s ease;
+}
+.th-btn-coins:hover:not(:disabled) {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  transform: translateY(-1px);
+}
+.th-btn-coins:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* FullCalendar */
+.fc .fc-daygrid-day-frame { padding: 6px; }
+.fc .fc-daygrid-day { border-radius: 12px; }
+.fc .fc-daygrid-day-top { justify-content: center; font-weight: 600; }
+.fc .fc-daygrid-day { border: none !important; }
+.fc .fc-daygrid-day-number { color:#1f2937; }
+.fc-mycell { background:#d9c8ff33; border-radius:12px; }
+.fc .fc-day-today { background:#e9e9ee !important; border-radius:12px; }
+.fc .fc-toolbar-title { font-weight:700; }
+
+/* Calendar modal blurring */
+.cal-wrap.is-modal .fc {
+  filter: blur(2px);
+  pointer-events: none;
+}
+
+/* ลด z-index ของ FullCalendar */
+.fc,
+.fc .fc-view-harness,
+.fc .fc-daygrid-event,
+.fc .fc-daygrid-event-harness {
+  position: relative;
+  z-index: 1;
+}
+
+/* Responsive */
+@media (max-width: 1024px){
+  .classroom-layout {
+    grid-template-columns: 240px 1fr;
+    gap: 16px;
+  }
+}
+@media (max-width: 960px){
+  .classroom-layout {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .classroom-sidebar {
+    position: static;
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .th-modal{ 
+    width: 90%; 
+  }
+}
+@media (max-width: 640px){
+  .classroom-sidebar {
+    grid-template-columns: 1fr;
+  }
+  .th-modal{ 
+    width: 92%; 
+  }
+}

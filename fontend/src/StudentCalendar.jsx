@@ -198,20 +198,6 @@ export default function CalendarTeacher() {
       <main className="th-main th-main-rel">
         {/* Topbar (เหมือน Student): Coins + Profile */}
         <div className="th-topbar" style={{ justifyContent: "flex-end", gap: 10 }}>
-          <div
-            title="Coins"
-            style={{
-              ...C.pill,
-              display: "flex",
-              alignItems: "center",
-              gap: 6,
-              background: "#ffe58a",
-              color: "#1f2937",
-              boxShadow: "0 2px 0 rgba(0,0,0,.08)",
-            }}
-          >
-            🪙 {coins}
-          </div>
           <UserProfile />
         </div>
 

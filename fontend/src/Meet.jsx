@@ -1,6 +1,7 @@
 // src/Meet.jsx
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useLocation } from "react-router-dom"
+import UserProfile from './UserProfile'
 
 export default function Meet() {
   const navigate = useNavigate()
@@ -93,10 +94,13 @@ export default function Meet() {
             <div style={{ fontSize: 24, fontWeight: 800 }}>{topic}</div>
             <div style={{ fontSize: 13, opacity:.7, marginTop: 2 }}>{time}</div>
           </div>
-          <button
-            onClick={() => navigate(-1)}
-            style={{ border:0, borderRadius:12, padding:"8px 14px", background:"#374151", color:"#fff", cursor:"pointer" }}
-          >Back</button>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <button
+              onClick={() => navigate(-1)}
+              style={{ border:0, borderRadius:12, padding:"8px 14px", background:"#374151", color:"#fff", cursor:"pointer" }}
+            >Back</button>
+            <UserProfile />
+          </div>
         </div>
 
         {/* Video preview */}

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import "./teacher-home.css";
+import UserProfile from './UserProfile'
 
 export default function QuizManage() {
   const { quizId } = useParams();
@@ -279,8 +280,8 @@ export default function QuizManage() {
 
       {/* canvas & controls */}
       <main className="th-main" style={{ paddingRight: 24, position: "relative" }}>
-        {/* only Back button */}
-        <div style={{ position: "absolute", right: 24, top: 18, display: "grid", gap: 8, gridAutoFlow: "column" }}>
+        {/* Back button & Profile */}
+        <div style={{ position: "absolute", right: 24, top: 18, display: "grid", gap: 8, gridAutoFlow: "column", alignItems: "center" }}>
           <button
             title="Back"
             onClick={handleClose}
@@ -288,6 +289,7 @@ export default function QuizManage() {
           >
             Back
           </button>
+          <UserProfile />
         </div>
 
         {/* editor panel */}

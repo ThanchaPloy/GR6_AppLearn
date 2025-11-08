@@ -1,45 +1,186 @@
-import React, { useMemo, useState } from "react";
-// ถ้าใช้ react-router ให้เปลี่ยนเป็น useNavigate ได้
-// import { useNavigate } from "react-router-dom";
+import React, { useMemo, useState, useEffect, useRef } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
+import apiFetch from './api';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 
 export default function Dashboard() {
-  // const navigate = useNavigate();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const classId = location.state?.classId || localStorage.getItem('activeClassId');
+  const dashboardRef = useRef(null);
+  
   const [range, setRange] = useState("all");
+  const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
+  const [overview, setOverview] = useState({
+    students: 0,
+    avgAssign: 0,
+    avgQuiz: 0,
+    avgAttendance: 0,
+    submit: 0
+  });
+  const [students, setStudents] = useState([]);
+
+  // Load real data from backend API
+  useEffect(() => {
+    if (!classId) {
+      console.log('[Dashboard] No classId found');
+      setLoading(false);
+      return;
+    }
+
+    console.log('[Dashboard] Loading data for classId:', classId);
+
+    let mounted = true;
+    (async () => {
+      try {
+        const response = await apiFetch(`/dashboard/class/${classId}`);
+        console.log('[Dashboard] API response status:', response.status);
+        
+        if (!response.ok) throw new Error('Failed to load dashboard');
+        const data = await response.json();
+        console.log('[Dashboard] Received data:', data);
+
+        if (!mounted) return;
+
+        setOverview(data.overview);
+        setStudents(data.studentProgress.map(s => ({
+          id: s.id,
+          name: s.name,
+          avatar: getEmojiFromString(s.id),
+          attendance: s.attendance,
+          assignment: s.assignment,
+          quiz: s.quiz,
+          avg: s.avg
+        })));
+      } catch (err) {
+        console.error('Failed to load dashboard:', err);
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    })();
+
+    return () => { mounted = false; };
+  }, [classId]);
 
   // === PDF ที่จะฝัง/ดาวน์โหลด ===
-  const pdfUrl = "/reports/class-dashboard.pdf"; // เปลี่ยนพาธเป็นไฟล์จริงของโปรเจ็กต์คุณ
+  const pdfUrl = "/reports/class-dashboard.pdf";
 
-  // ---- demo data (replace with real data) ----
-  const students = [
-    { id: 1, name: "Keroro Sashimi", avatar: "🙂", attendance: 100, assignment: 100, quiz: 80, avg: 90 },
-    { id: 2, name: "Mami Poko",     avatar: "🫧", attendance: 100, assignment: 100, quiz: 70, avg: 85 },
-  ];
-
-  const overview = useMemo(() => {
-    const n = students.length || 1;
-    const avgAssign = Math.round(students.reduce((a, s) => a + (s.assignment || 0), 0) / n);
-    const avgQuiz = Math.round(students.reduce((a, s) => a + (s.quiz || 0), 0) / n);
-    const avgAttendance = Math.round(students.reduce((a, s) => a + (s.attendance || 0), 0) / n);
-    const submit = Math.round(students.reduce((a, s) => a + (s.assignment > 0 ? 100 : 0), 0) / n);
-    return { students: n, avgAssign, avgQuiz, avgAttendance, submit };
-  }, [students]);
-
-  const goBack = () => {
-    // ถ้าใช้ router: navigate(-1)
-    window.history.back();
+  // ฟังก์ชัน Export PDF จากหน้าจอปัจจุบัน
+  const exportToPDF = async () => {
+    if (!dashboardRef.current) return;
+    
+    try {
+      setExporting(true);
+      console.log('📄 Starting PDF export...');
+      
+      // รอให้หน้าเว็บเรนเดอร์เสร็จสมบูรณ์
+      await new Promise(resolve => setTimeout(resolve, 500));
+      
+      // จับภาพหน้าจอของ Dashboard
+      const canvas = await html2canvas(dashboardRef.current, {
+        scale: 2, // คุณภาพสูง
+        useCORS: true,
+        logging: false,
+        backgroundColor: '#97B5F5',
+        windowWidth: dashboardRef.current.scrollWidth,
+        windowHeight: dashboardRef.current.scrollHeight
+      });
+      
+      console.log('✅ Canvas captured:', canvas.width, 'x', canvas.height);
+      
+      // สร้าง PDF
+      const imgData = canvas.toDataURL('image/png');
+      const pdf = new jsPDF({
+        orientation: canvas.width > canvas.height ? 'landscape' : 'portrait',
+        unit: 'px',
+        format: [canvas.width, canvas.height]
+      });
+      
+      pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+      
+      // ดาวน์โหลดไฟล์
+      const fileName = `Dashboard_Overview_${new Date().toISOString().split('T')[0]}.pdf`;
+      pdf.save(fileName);
+      
+      console.log('✅ PDF saved:', fileName);
+      alert('✅ PDF exported successfully!');
+      
+    } catch (error) {
+      console.error('❌ Error exporting PDF:', error);
+      alert('Failed to export PDF. Please try again.');
+    } finally {
+      setExporting(false);
+    }
   };
 
+  const goBack = () => {
+    console.log('🔙 Back button clicked!');
+    console.log('Current location:', window.location.href);
+    console.log('History length:', window.history.length);
+    
+    try {
+      // ลองไปหน้าหลักหรือหน้า assignments
+      navigate('/assignments');
+      console.log('✅ Navigated to /assignments');
+    } catch (error) {
+      console.error('❌ Navigation error:', error);
+      // Fallback: ใช้ window.location
+      window.location.href = '/assignments';
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="wrap">
+        <Style />
+        <div style={{ textAlign: 'center', padding: '60px 20px', color: '#fff' }}>
+          Loading dashboard...
+        </div>
+      </div>
+    );
+  }
+
+  if (!classId) {
+    return (
+      <div className="wrap">
+        <Style />
+        <div style={{ textAlign: 'center', padding: '60px 20px', color: '#fff' }}>
+          No class selected. Please go back to classroom.
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="wrap">
+    <div className="wrap" ref={dashboardRef}>
       <Style />
 
-      {/* Topbar: Back + Title + Download */}
+      {/* Topbar: Back + Title + Export PDF */}
       <div className="topbar">
-        <button className="btnBack" onClick={goBack} aria-label="Back">← Back</button>
+        <button 
+          className="btnBack" 
+          onClick={goBack} 
+          onMouseEnter={() => console.log('Mouse entered back button')}
+          onMouseDown={() => console.log('Mouse down on back button')}
+          aria-label="Back"
+          style={{ cursor: 'pointer', userSelect: 'none' }}
+        >
+          ← Back
+        </button>
         <h2 className="title">Dashboard</h2>
-        <a className="btnDownload" href={pdfUrl} download>
-          ⬇️ Download PDF
-        </a>
+        <button 
+          className="btnDownload" 
+          onClick={exportToPDF}
+          disabled={exporting}
+          style={{
+            opacity: exporting ? 0.6 : 1,
+            cursor: exporting ? 'not-allowed' : 'pointer'
+          }}
+        >
+          {exporting ? '⏳ Exporting...' : '📄 Export PDF'}
+        </button>
       </div>
 
       {/* Header Row: Overview + Range Filter */}
@@ -104,15 +245,7 @@ export default function Dashboard() {
         </table>
       </div>
 
-      {/* PDF Preview (ฝังไฟล์) */}
-      <h3 className="sectionTitle" style={{ marginTop: 20 }}>Report (PDF Preview)</h3>
-      <div className="pdfBox">
-        <iframe title="Dashboard PDF" src={pdfUrl} className="pdfView" />
-        {/* ถ้าเบราว์เซอร์บล็อค สามารถแสดงลิงก์สำรองได้ */}
-        <div className="pdfFallback">
-          หากไม่เห็นไฟล์ <a href={pdfUrl} target="_blank" rel="noreferrer">เปิดในแท็บใหม่</a>
-        </div>
-      </div>
+      {/* ลบส่วน PDF Preview ออก */}
     </div>
   );
 }
@@ -129,6 +262,16 @@ function StatCard({ title, value, big = false }) {
 }
 
 function fmtPct(n) { return (n ?? 0) + "%"; }
+
+// Generate consistent emoji from string (like user ID)
+function getEmojiFromString(str) {
+  const emojis = ['🟣', '🟦', '🟢', '🟡', '🟠', '🔴', '⭐', '💙', '💚', '💛', '🌟', '✨'];
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = str.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return emojis[Math.abs(hash) % emojis.length];
+}
 
 function Style() {
   return (
@@ -148,10 +291,14 @@ function Style() {
 
       /* Topbar */
       .topbar{display:grid;grid-template-columns:auto 1fr auto;align-items:center;margin-bottom:18px;gap:12px}
-      .btnBack{background:#e2e8ff;border:0;color:#1f2a55;font-weight:700;padding:10px 14px;border-radius:12px;cursor:pointer;box-shadow:0 2px 0 rgba(0,0,0,.06)}
+      .btnBack{background:#e2e8ff;border:0;color:#1f2a55;font-weight:700;padding:10px 14px;border-radius:12px;cursor:pointer;box-shadow:0 2px 0 rgba(0,0,0,.06);transition:all 0.2s ease;position:relative}
+      .btnBack:hover{background:#d1dcff;transform:translateY(-1px);box-shadow:0 3px 0 rgba(0,0,0,.1)}
+      .btnBack:active{transform:translateY(0);box-shadow:0 1px 0 rgba(0,0,0,.06)}
       .title{margin:0;text-align:center;color:#f7fbff}
-      .btnDownload{background:#1f2a55;color:#fff;text-decoration:none;padding:10px 14px;border-radius:12px;font-weight:700;box-shadow:0 2px 0 rgba(0,0,0,.2)}
-      .btnDownload:hover{opacity:.95}
+      .btnDownload{background:#1f2a55;color:#fff;border:0;text-decoration:none;padding:10px 14px;border-radius:12px;font-weight:700;box-shadow:0 2px 0 rgba(0,0,0,.2);transition:all 0.2s ease}
+      .btnDownload:hover{opacity:.95;transform:translateY(-1px)}
+      .btnDownload:active{transform:translateY(0)}
+      .btnDownload:disabled{opacity:.6;cursor:not-allowed}
 
       /* Header row */
       .headerRow{display:flex;align-items:center;justify-content:space-between;margin:12px 0 8px}
@@ -183,11 +330,6 @@ function Style() {
       .name{font-weight:600}
       .num{font-weight:600;text-align:center}
       .strong{font-weight:800}
-
-      /* PDF preview */
-      .pdfBox{background:#96b4f4;border:1.5px solid var(--tableBorder);border-radius:18px;padding:10px}
-      .pdfView{width:100%;height:70vh;border:0;border-radius:12px;background:#fff}
-      .pdfFallback{margin-top:8px;color:#f0f3ff}
 
       /* Responsive */
       @media (max-width:1100px){

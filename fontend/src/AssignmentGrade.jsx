@@ -2,18 +2,11 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import "./teacher-home.css";
+import UserProfile from './UserProfile'
 
 export default function AssignmentGrade() {
   const { assignmentId } = useParams();
   const navigate = useNavigate();
-
-  // ===== Profile / Logout =====
-  const [showProfile, setShowProfile] = useState(false);
-  const handleLogout = () => {
-    localStorage.removeItem("role");
-    setShowProfile(false);
-    navigate("/login");
-  };
 
   // ===== Assignment meta =====
   const assignment = useMemo(
@@ -94,21 +87,8 @@ export default function AssignmentGrade() {
       <main className="th-main" style={{ width: "100%", maxWidth: "none", paddingRight: 32 }}>
         {/* Topbar + Avatar + Profile */}
         <div className="th-topbar" style={{ justifyContent: "flex-end" }}>
-          <button className="th-avatar" title="profile" onClick={() => setShowProfile((v) => !v)}>
-            🙂
-          </button>
+          <UserProfile />
         </div>
-
-        {showProfile && (
-          <>
-            <div className="th-profile-backdrop" onClick={() => setShowProfile(false)} />
-            <div className="th-profile-pop">
-              <div className="th-profile-title">Profile</div>
-              <div className="th-profile-row">Role: Teacher</div>
-              <button className="th-btn-logout" onClick={handleLogout}>Logout</button>
-            </div>
-          </>
-        )}
 
         {/* ===== Header ===== */}
         <div className="th-card" style={{ width: "97%", marginBottom: 14, padding: "16px 20px" }}>

@@ -110,20 +110,7 @@ export default function StudentQuiz() {
       <main className="th-main th-main-rel" style={{ paddingRight: 24, position: "relative" }}>
         {/* Topbar (Coins + Profile เหมือน StudentHome) */}
         <div className="th-topbar" style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
-          <div
-            title="Coins"
-            style={{
-              ...C.pill,
-              display: "flex",
-              alignItems: "center",
-              gap: 6,
-              background: "#ffe58a",
-              color: "#1f2937",
-              boxShadow: "0 2px 0 rgba(0,0,0,.08)",
-            }}
-          >
-            🪙 {coins}
-          </div>
+          {/* Coins */}
           <UserProfile />
         </div>
         

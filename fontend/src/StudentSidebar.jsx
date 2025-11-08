@@ -34,7 +34,8 @@ export default function StudentSidebar() {
             ) : null}
           </span>
         </IconBtn>
-      </div>
+  </div>
+
       <div className="th-sidebar-bottom">
         <IconBtn title="Settings" onClick={() => navigate('/settings')}>⚙️</IconBtn>
       </div>

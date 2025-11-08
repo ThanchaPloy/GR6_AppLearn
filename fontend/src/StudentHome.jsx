@@ -3,7 +3,7 @@ import { useMemo, useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import apiFetch from './api'
 import pb from './pbClient'
-import './teacher-home.css'
+import './home.css'
 import StudentSidebar from './StudentSidebar'
 import UserProfile from './UserProfile'
 
@@ -254,7 +254,11 @@ export default function TeacherHome() {
 
             {Array.isArray(classes) && classes.map(item => (
               <div key={item.id} className="th-card">
-                <div className="th-card-head">{item.name}</div>
+                <div className="th-card-head">{item.name}
+                  <div className="th-coin-badge" title="coins">💰{(() => {
+                    try { const d = JSON.parse(localStorage.getItem(`classroom_${item.id}`) || 'null'); return (d?.posts||[]).reduce((s,p)=>s+(Number(p.coin)||0),0) } catch { return 0 }
+                  })()}</div>
+                </div>
                 <div
                   className="th-card-body"
                   role="button"

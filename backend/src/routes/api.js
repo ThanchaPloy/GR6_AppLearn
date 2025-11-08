@@ -74,23 +74,44 @@ router.get("/class/:classId/report", pbAuth, async (req, res) => {
 // เชื่อม routes อื่น (คงของเดิมไว้)
 import authRoutes from './auth.js';
 import usersRoutes from './users.js';
+import studentsRoutes from './students.js';
+import storeRoutes from './store.js';
+import quizzesRoutes from './quizzes.js';
 import classesRoutes from './classes.js';
 import assignmentsRoutes from './assignments.js';
 import announcementsRoutes from './announcements.js';
 import submissionsRoutes from './submissions.js';
 import enrollmentsRoutes from './enrollments.js';
 import meetingsRoutes from './meetings.js';
+import materialsRoutes from './materials.js';
 import debugRoutes from './debug.js';
 import eventsRoutes from './events.js';
+import commentsRoutes from './comments.js';
+import pointsRoutes from './points.js';
+import coinsRoutes from './coins.js';
+import membersRoutes from './members.js';
+import gradesRoutes from './grades.js';
+import dashboardRoutes from './dashboard.js';
+
 router.use('/auth', authRoutes);
 router.use('/users', usersRoutes);
+router.use('/students', studentsRoutes);
+router.use('/store', storeRoutes);
+router.use('/quizzes', quizzesRoutes);
 router.use('/classes', classesRoutes);
 router.use('/assignments', assignmentsRoutes);
 router.use('/announcements', announcementsRoutes);
 router.use('/submissions', submissionsRoutes);
 router.use('/enrollments', enrollmentsRoutes);
 router.use('/meetings', meetingsRoutes);
+router.use('/materials', materialsRoutes);
 router.use('/events', eventsRoutes);
 router.use('/debug', debugRoutes);
+router.use('/comments', commentsRoutes);
+router.use('/points', pointsRoutes);
+router.use('/coins', coinsRoutes);
+router.use('/members', membersRoutes);
+router.use('/grades', gradesRoutes);
+router.use('/dashboard', dashboardRoutes);
 
 export default router;

@@ -1,18 +1,96 @@
 // src/Members.jsx
-import React, { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useMemo, useState, useEffect } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
+import UserProfile from './UserProfile'
+import apiFetch from './api'
 
 export default function Members() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const classId = location.state?.classId || localStorage.getItem('activeClassId');
 
   // ----- demo data -----
-  const [teachers, setTeachers] = useState([
-    { id: "t1", name: "Thanchanok Konsuay", color: "#9CF19C", emoji: "🙂" },
-  ]);
-  const [students, setStudents] = useState([
-    { id: "s1", name: "Keroro Sashimi", color: "#FFD166", emoji: "🟡" },
-    { id: "s2", name: "Mami Poko", color: "#9BE1FF", emoji: "😊" },
-  ]);
+  const [teachers, setTeachers] = useState([]);
+  const [students, setStudents] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  // Load real data from PocketBase
+  useEffect(() => {
+    if (!classId) {
+      setLoading(false);
+      return;
+    }
+
+    let mounted = true;
+    (async () => {
+      try {
+        // ดึงข้อมูลสมาชิกผ่าน backend API
+        const response = await apiFetch(`/members/class/${classId}`);
+        if (!response.ok) throw new Error('Failed to load members');
+        const data = await response.json();
+
+        if (!mounted) return;
+
+        // Set teachers with color
+        setTeachers(data.teachers.map(t => ({
+          ...t,
+          color: getColorFromString(t.id),
+          emoji: "👨‍🏫"
+        })));
+
+        // Set students with color
+        setStudents(data.students.map(s => ({
+          ...s,
+          color: getColorFromString(s.id),
+          emoji: "👤"
+        })));
+
+        if (!mounted) return;
+
+        // ดึงข้อมูล teacher
+        if (classRecord.expand?.teacher) {
+          const t = classRecord.expand.teacher;
+          setTeachers([{
+            id: t.id,
+            name: `${t.firstName || ''} ${t.lastName || ''}`.trim() || t.email,
+            email: t.email,
+            color: getColorFromString(t.id),
+            emoji: "�‍🏫"
+          }]);
+        }
+
+        // ดึงข้อมูล enrollments (นักเรียนในห้อง)
+        const enrollments = await pb.collection('enrollments').getFullList({
+          filter: `class = "${classId}"`,
+          expand: 'student',
+          sort: 'created'
+        });
+
+        if (!mounted) return;
+
+        const studentsList = enrollments
+          .filter(e => e.expand?.student)
+          .map(e => {
+            const s = e.expand.student;
+            return {
+              id: s.id,
+              name: `${s.firstName || ''} ${s.lastName || ''}`.trim() || s.email,
+              email: s.email,
+              color: getColorFromString(s.id),
+              emoji: "�"
+            };
+          });
+
+        setStudents(studentsList);
+      } catch (err) {
+        console.error('Failed to load members:', err);
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    })();
+
+    return () => { mounted = false; };
+  }, [classId]);
 
   // ----- pending list (เข้ามาใหม่จะมาอยู่ที่นี่ก่อน) -----
   // item: { id, role: 'teacher'|'student', name(email), color, emoji }
@@ -75,17 +153,42 @@ export default function Members() {
     [students.length]
   );
 
+  if (loading) {
+    return (
+      <div className="wrap">
+        <Style />
+        <div className="container" style={{ textAlign: 'center', padding: '60px 20px', color: '#fff' }}>
+          Loading members...
+        </div>
+      </div>
+    );
+  }
+
+  if (!classId) {
+    return (
+      <div className="wrap">
+        <Style />
+        <div className="container" style={{ textAlign: 'center', padding: '60px 20px', color: '#fff' }}>
+          No class selected. Please go back to classroom.
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="wrap">
       <Style />
 
       <div className="container">
-        {/* Top bar: Back + Title (title ตรงกลางคอนเทนเนอร์) */}
+        {/* Top bar: Back + Title + Profile */}
         <div className="topbar">
           <button className="backBtn" onClick={() => navigate(-1)} title="Back">
             ← Back
           </button>
           <div className="pageTitle">Members</div>
+          <div style={{ marginLeft: 'auto' }}>
+            <UserProfile />
+          </div>
         </div>
 
         {/* Pending Section (ถ้ามีรายการ) */}
@@ -239,6 +342,16 @@ function randomPastel() {
   const hues = [200, 230, 160, 280, 20, 120, 340];
   const h = hues[Math.floor(Math.random() * hues.length)];
   return `hsl(${h} 80% 80%)`;
+}
+
+// Generate consistent color from string (like user ID)
+function getColorFromString(str) {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = str.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  const h = Math.abs(hash % 360);
+  return `hsl(${h}, 70%, 75%)`;
 }
 
 /* ---------- styles ---------- */

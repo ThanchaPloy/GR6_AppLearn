@@ -1,0 +1,359 @@
+/* ===== HOME.CSS - สำหรับหน้า TeacherHome และ StudentHome ===== */
+
+:root{
+  --bg: #8FB6FF;
+  --card: #FFFFFF;
+  --cardHead: #B58CFF;
+  --text: #2F2F2F;
+  --sub: #64748B;
+  --bar: #FFFFFF;
+  --coin: #F7B500;
+  --btn: #0FB0A0;
+  --avatar: #A3E887;
+  --shadow: 0 12px 28px rgba(0,0,0,0.15);
+}
+
+/* Layout */
+.th-root{
+  min-height: 100vh;
+  background: var(--bg);
+  display: flex;
+}
+.th-root-rel { position: relative; }
+
+/* Sidebar */
+.th-sidebar{
+  width: 64px;
+  background: var(--bar);
+  border-top-right-radius: 24px;
+  border-bottom-right-radius: 24px;
+  margin: 10px 0;
+  padding: 18px 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 4px 0 16px rgba(0,0,0,0.08);
+}
+.th-sidebar-top{ display:grid; gap:18px; }
+
+/* Icon button */
+.th-iconbtn{
+  width: 36px; 
+  height: 36px;
+  display: grid; 
+  place-items: center;
+  background: #fff;
+  border: 1px solid rgba(0,0,0,0.08);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.th-iconbtn:hover{ filter: brightness(0.98); }
+.th-icon-placeholder{ font-size: 18px; line-height: 1; }
+.th-plus{ font-size: 20px; }
+.th-more{ font-size: 18px; }
+
+/* Main */
+.th-main{ 
+  flex:1; 
+  padding:22px 28px; 
+}
+.th-main-rel { position: relative; }
+
+/* Top bar */
+.th-topbar{
+  display:flex; 
+  justify-content:flex-end; 
+  gap:14px; 
+  margin-bottom:10px;
+  align-items:center;
+}
+
+/* Avatar */
+.th-avatar{
+  width:28px; 
+  height:28px; 
+  border-radius:16px;
+  background:#A3E887; 
+  display:grid; 
+  place-items:center;
+  cursor:pointer; 
+  border:0;
+}
+.th-avatar:hover{ filter: brightness(0.98); }
+
+/* Cards grid - สำหรับการ์ดคลาสเรียน */
+.th-card-grid{
+  display:flex; 
+  flex-wrap:wrap; 
+  gap:0;
+}
+
+.th-card{
+  width: 240px;
+  background: var(--card);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  margin-right: 24px;
+  margin-bottom: 24px;
+}
+
+.th-card-head{
+  height: 70px;
+  background: var(--cardHead);
+  color: #fff;
+  display:flex; 
+  align-items:center;
+  padding: 0 14px;
+  font-size: 18px; 
+  font-weight: 600;
+}
+/* coin badge on card head */
+.th-card-head{ position: relative; }
+.th-coin-badge{
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  background: linear-gradient(135deg,#fbbf24,#f59e0b);
+  color: #fff;
+  padding: 6px 8px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  gap:6px;
+  align-items:center;
+  box-shadow: 0 6px 14px rgba(0,0,0,0.12);
+}
+
+.th-card-body{
+  height: 90px; 
+  background: #F8FAFF; 
+  cursor: pointer;
+  padding: 12px; 
+  display:flex; 
+  align-items:flex-start; 
+  color: var(--sub);
+}
+
+.th-section{ font-size: 13px; }
+
+.th-card-foot{
+  height: 50px; 
+  display:flex; 
+  align-items:center;
+  justify-content: space-between; 
+  padding: 0 12px;
+}
+
+.th-card-actions{ 
+  display:flex; 
+  gap:8px; 
+  align-items: center;
+}
+
+.th-delete{
+  font-size: 20px; 
+  background: transparent; 
+  border:0; 
+  cursor:pointer; 
+  color:#EF4444;
+  padding: 4px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.th-delete:hover{
+  color:#DC2626;
+  transform: scale(1.1);
+}
+
+/* Add dropdown */
+.th-add-wrap { position: relative; }
+.th-add-pop{
+  position: absolute;
+  left: 76px;
+  top: 0;
+  background: #fff;
+  border-radius: 18px;
+  box-shadow: 0 14px 28px rgba(0,0,0,.14);
+  padding: 10px 0;
+  width: 180px;
+  z-index: 6;
+}
+.th-add-item{
+  display:block;
+  width:100%;
+  text-align:left;
+  padding:10px 16px;
+  background:transparent;
+  border:0;
+  font-size:14px;
+  color:#111827;
+  cursor:pointer;
+}
+.th-add-item:hover{ background:#F2F6FF; }
+.th-add-backdrop{
+  position: fixed; 
+  inset: 0;
+  background: transparent;
+  z-index: 5;
+}
+
+/* Modal */
+.th-modal-backdrop{
+  position: fixed; 
+  inset: 0; 
+  background: rgba(0,0,0,.35);
+  display: grid; 
+  place-items: center;
+  z-index: 10000;
+}
+
+.th-modal{
+  width: 480px; 
+  border-radius: 22px; 
+  background: var(--bg);
+  box-shadow: var(--shadow); 
+  overflow: hidden;
+}
+
+.th-modal-sm{ width: 360px; }
+
+.th-modal-title{
+  padding: 18px; 
+  text-align: center; 
+  color: #1F2937; 
+  font-size: 18px; 
+  font-weight: 600;
+}
+
+.th-modal-body{ 
+  padding: 0 20px 16px; 
+  display:grid; 
+  gap:12px; 
+}
+
+.th-input{
+  background: rgba(255,255,255,.65);
+  border: 0; 
+  border-radius: 18px; 
+  padding: 12px 16px; 
+  font-size: 16px; 
+  outline: none;
+}
+
+.th-modal-actions{ 
+  display:grid; 
+  grid-template-columns: 1fr 1fr; 
+}
+
+.th-btn-cancel{
+  color: #111827 !important;
+  background: linear-gradient(180deg,#ffffff,#f3f4f6) !important;
+  border: 1px solid #e5e7eb !important;
+  padding: 14px 0 !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+}
+.th-btn-cancel:hover { filter: brightness(1.03); }
+
+.th-btn-save{
+  color: #fff !important;
+  background: linear-gradient(180deg, #6366f1, #4f46e5) !important;
+  border: 0 !important;
+  padding: 14px 0 !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+}
+.th-btn-save:hover { filter: brightness(1.05); }
+
+/* Profile popover */
+.th-profile-backdrop{
+  position:absolute; 
+  inset:0;
+  background: transparent;
+  z-index: 4;
+}
+.th-profile-pop{
+  position:absolute; 
+  top:6px; 
+  right:0;
+  width: 220px;
+  background:#fff; 
+  border-radius:14px;
+  box-shadow: 0 12px 28px rgba(0,0,0,0.15);
+  padding: 14px;
+  z-index: 5;
+}
+.th-profile-title{
+  font-weight:600; 
+  color:#1F2937; 
+  margin-bottom:8px; 
+  text-align:left;
+}
+.th-profile-row{
+  font-size:14px; 
+  color:#475569; 
+  margin-bottom:12px;
+}
+
+/* Profile buttons */
+.th-btn-logout{
+  margin-top: 12px;
+  padding: 10px 16px;
+  background: #ff4757;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 600;
+  width: 100%;
+}
+.th-btn-logout:hover{
+  background: #ff3838;
+}
+
+.th-btn-coins {
+  margin-top: 8px;
+  padding: 8px 14px;
+  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 600;
+  width: 100%;
+  transition: all 0.2s ease;
+}
+.th-btn-coins:hover:not(:disabled) {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  transform: translateY(-1px);
+}
+.th-btn-coins:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Responsive */
+@media (max-width: 960px){
+  .th-card{ 
+    width: 46%; 
+    margin-right: 14px; 
+  }
+}
+@media (max-width: 640px){
+  .th-card{ 
+    width: 100%; 
+    margin-right: 0; 
+  }
+  .th-modal{ 
+    width: 92%; 
+  }
+}

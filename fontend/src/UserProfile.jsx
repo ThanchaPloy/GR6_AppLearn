@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import pb from './pbClient'
 import apiFetch from './api'
+import CoinDetails from './CoinDetails'
 
 function pickFirst(...vals){
   for(const v of vals){
@@ -15,6 +16,8 @@ export default function UserProfile({ onLogout } = {}) {
   const [open, setOpen] = useState(false)
   const [user, setUser] = useState({ display_name: '', role: '' })
   const [coins, setCoins] = useState(null)
+  const [coinsLoading, setCoinsLoading] = useState(false)
+  const [showCoinDetails, setShowCoinDetails] = useState(false)
 
   useEffect(() => {
     let mounted = true
@@ -30,8 +33,27 @@ export default function UserProfile({ onLogout } = {}) {
           const ln = pickFirst(u.last_name, u.lastName, u.lastname, u.family_name, u.familyName)
           const display = [fn, ln].filter(Boolean).join(' ') || pickFirst(u.display_name, u.name, u.username, u.email)
           const role = pickFirst(u.role, localStorage.getItem('role'))
-          setUser({ display_name: display, role })
+          setUser({ display_name: display, role, id: u.id })
           if (role) localStorage.setItem('role', role) // persist role
+          
+          // ดึงข้อมูลเหรียญจากฐานข้อมูล
+          if (u.id && role === 'student') {
+            setCoinsLoading(true)
+            try {
+              const coinsRes = await apiFetch(`/coins/user/${u.id}/coins`)
+              if (coinsRes.ok) {
+                const coinsData = await coinsRes.json()
+                if (mounted) setCoins(coinsData.userInfo?.coins || 0)
+              }
+            } catch (coinsError) {
+              console.warn('Failed to fetch coins:', coinsError)
+              // fallback to localStorage
+              const c = Number(localStorage.getItem('student_coins'))
+              if (mounted) setCoins(Number.isFinite(c) ? c : 0)
+            } finally {
+              if (mounted) setCoinsLoading(false)
+            }
+          }
         } else {
           throw new Error('API failed')
         }
@@ -44,21 +66,26 @@ export default function UserProfile({ onLogout } = {}) {
           const ln = pickFirst(m.last_name, m.lastName, m.lastname, m.family_name, m.familyName)
           const display = [fn, ln].filter(Boolean).join(' ') || pickFirst(m.display_name, m.name, m.username, m.email)
           const role = pickFirst(m.role, localStorage.getItem('role'))
-          setUser({ display_name: display, role })
+          setUser({ display_name: display, role, id: m.id })
+          
+          // fallback coins from localStorage
+          if (role === 'student') {
+            const c = Number(localStorage.getItem('student_coins'))
+            setCoins(Number.isFinite(c) ? c : 0)
+          }
         } catch (e) {
           setUser({ display_name: '', role: localStorage.getItem('role') || '' })
         }
       }
-
-      // Always load student coins from localStorage (client-side metric)
-      const c = Number(localStorage.getItem('student_coins'))
-      if (mounted) setCoins(Number.isFinite(c) ? c : null)
     })()
     return () => { mounted = false }
   }, [])
 
   const handleLogout = () => {
-    try { localStorage.removeItem('role') } catch(e){}
+    try { 
+      localStorage.removeItem('role')
+      localStorage.removeItem('userRole') // ลบ userRole ด้วย
+    } catch(e){}
     setOpen(false)
     if (typeof onLogout === 'function') return onLogout()
     navigate('/login')
@@ -69,17 +96,30 @@ export default function UserProfile({ onLogout } = {}) {
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-      {isStudent && coins !== null && (
+      {isStudent && (
         <div
-          title="Coins"
+          title={coinsLoading ? "Loading coins..." : `Total coins earned: ${coins || 0}`}
           style={{
             display:'flex', alignItems:'center', gap:6,
-            background:'#ffe58a', color:'#1f2937',
-            padding:'6px 10px', borderRadius:999, fontWeight:800,
-            boxShadow:'0 2px 0 rgba(0,0,0,.08)'
+            background: coinsLoading ? '#f3f4f6' : '#fbbf24', 
+            color: coinsLoading ? '#6b7280' : '#1f2937',
+            padding:'6px 12px', borderRadius:999, fontWeight:700,
+            boxShadow:'0 2px 4px rgba(0,0,0,.1)',
+            border: coinsLoading ? '1px solid #d1d5db' : '1px solid #f59e0b',
+            cursor: coinsLoading ? 'default' : 'pointer',
+            transition: 'all 0.2s ease'
+          }}
+          onClick={() => {
+            if (!coinsLoading) {
+              setShowCoinDetails(true)
+            }
           }}
         >
-          🪙 {coins}
+          {coinsLoading ? (
+            <>⏳ Loading...</>
+          ) : (
+            <>🪙 {(coins || 0).toLocaleString()}</>
+          )}
         </div>
       )}
         {/* inline name shown next to avatar for topbar */}
@@ -97,13 +137,37 @@ export default function UserProfile({ onLogout } = {}) {
             <div className="th-profile-row">Role: {user.role || '-'}</div>
 
             {/* Show student-only metrics (coins). Teachers/Admins won't see this. */}
-            {isStudent && coins !== null && (
-              <div className="th-profile-row">Coins: {coins}</div>
+            {isStudent && (
+              <>
+                <div className="th-profile-row">
+                  Coins: {coinsLoading ? 'Loading...' : (coins || 0).toLocaleString()} 🪙
+                </div>
+                <button 
+                  className="th-btn-coins" 
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setOpen(false)
+                    setShowCoinDetails(true)
+                  }}
+                  disabled={coinsLoading}
+                >
+                  ดูรายละเอียดเหรียญ
+                </button>
+              </>
             )}
 
             <button className="th-btn-logout" onClick={handleLogout}>Logout</button>
           </div>
         </>
+      )}
+
+      {/* Coin Details Modal */}
+      {isStudent && (
+        <CoinDetails 
+          userId={user.id}
+          isOpen={showCoinDetails}
+          onClose={() => setShowCoinDetails(false)}
+        />
       )}
     </div>
   )

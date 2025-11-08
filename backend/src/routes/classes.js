@@ -1,6 +1,7 @@
 import express from 'express';
 import pbAdmin from '../pbAdminClient.js';
 import pbAuth from '../middlewares/pbAuth.js';
+import PocketBase from 'pocketbase';
 
 const router = express.Router();
 
@@ -70,22 +71,68 @@ router.get('/', async (req, res) => {
 router.get('/mine', pbAuth, async (req, res) => {
 	try {
 		console.log('[classes] GET /mine called', { user: req.user && { id: req.user.id, role: req.user.role } });
-		if (!pbAdmin || !pbAdmin.authStore) console.warn('[classes] pbAdmin or authStore missing');
-		else console.log('[classes] pbAdmin.authStore.isValid=', !!pbAdmin.authStore.isValid);
 		const userId = req.user?.id;
 		const role = req.user?.role;
 		if (!userId) return res.status(401).json({ success: false, message: 'Unauthorized' });
 
 		if (role === 'student') {
-			// find enrollments for this user
-		const enrollments = await pbAdmin.collection('enrollments').getFullList({ filter: `student = "${userId}"` }).catch(() => []);
-			const classIds = enrollments.map(e => e.class).filter(Boolean);
-			const classes = [];
-			for (const cid of classIds) {
-				const c = await pbAdmin.collection('classes').getOne(cid).catch(() => null);
-				if (c) classes.push(c);
+			// Use admin client to read enrollments (regular users cannot read enrollments directly)
+			try {
+				let enrollments = [];
+				let adminClientForQuery = null;
+				if (pbAdmin && pbAdmin.authStore && pbAdmin.authStore.isValid) {
+					// admin client can expand class in a single query
+					adminClientForQuery = pbAdmin;
+					enrollments = await pbAdmin.collection('enrollments').getFullList({ filter: `student = "${userId}"`, expand: 'class' });
+				} else {
+					// try a one-time admin auth (useful when pbAdmin didn't authenticate at module load)
+					try {
+						const adminEmail = process.env.PB_ADMIN_EMAIL;
+						const adminPass = process.env.PB_ADMIN_PASS;
+						const pbUrl = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090';
+						if (adminEmail && adminPass) {
+							const r = await fetch(`${pbUrl}/api/admins/auth-with-password`, {
+								method: 'POST',
+								headers: { 'Content-Type': 'application/json' },
+								body: JSON.stringify({ identity: adminEmail, password: adminPass })
+							}).catch(() => null);
+							if (r && r.ok) {
+								const jd = await r.json();
+								const tmpPb = new PocketBase(pbUrl);
+								tmpPb.authStore.save(jd.token, jd.admin);
+								adminClientForQuery = tmpPb;
+								enrollments = await tmpPb.collection('enrollments').getFullList({ filter: `student = "${userId}"`, expand: 'class' });
+							}
+						}
+					} catch (e) {
+						// ignore and fallback to request-scoped client
+					}
+					if (!enrollments || !enrollments.length) {
+						enrollments = await pb.collection('enrollments').getFullList({ filter: `student = "${userId}"`, expand: 'class' }).catch(() => []);
+					}
+				}
+
+				console.log('[classes] Found enrollments (count):', enrollments.length);
+				const classes = [];
+				for (const e of enrollments) {
+					// try to use expanded class if available
+					const expanded = e.expand && e.expand.class;
+					if (expanded) {
+						classes.push(expanded);
+						continue;
+					}
+					const cid = e.class;
+					if (!cid) continue;
+					const c = await (pbAdmin && pbAdmin.authStore && pbAdmin.authStore.isValid ? pbAdmin : pb).collection('classes').getOne(cid).catch(() => null);
+					if (c) classes.push(c);
+				}
+
+				console.log('[classes] Returning', classes.length, 'classes for student');
+				return res.json({ success: true, items: classes });
+			} catch (err) {
+				console.warn('[classes] failed to fetch enrollments with admin client:', err?.message);
+				return res.json({ success: true, items: [] });
 			}
-			return res.json({ success: true, items: classes });
 		}
 
 		if (role === 'teacher') {
@@ -97,6 +144,7 @@ router.get('/mine', pbAuth, async (req, res) => {
 		const all = await pbAdmin.collection('classes').getFullList();
 		return res.json({ success: true, items: all });
 	} catch (e) {
+		console.error('[classes] /mine error:', e);
 		res.status(500).json({ success: false, message: e?.message || String(e) });
 	}
 });
@@ -178,15 +226,196 @@ router.post('/join-by-code', pbAuth, async (req, res) => {
 // Get class by id
 router.get('/:id', async (req, res) => {
 	try {
-		const r = await pbAdmin.collection('classes').getOne(req.params.id);
+		const r = await pbAdmin.collection('classes').getOne(req.params.id, {
+			expand: 'teacher'
+		});
 		res.json({ success: true, class: r });
 	} catch (e) {
 		res.status(404).json({ success: false, message: 'Class not found' });
 	}
 });
 
+// Get students in a specific class (for teachers/admins)
+router.get('/:id/students', pbAuth, async (req, res) => {
+	try {
+		const classId = req.params.id;
+		const userId = req.user?.id;
+		const role = req.user?.role;
+
+		// ตรวจสอบสิทธิ์การดูรายชื่อนักเรียน
+		const classRecord = await pbAdmin.collection('classes').getOne(classId);
+		const isTeacher = classRecord.teacher === userId;
+		const isAdmin = role === 'admin';
+		
+		if (!isTeacher && !isAdmin) {
+			return res.status(403).json({ success: false, message: 'Access denied' });
+		}
+
+		// ดึงรายการ enrollment ที่ active
+		const enrollments = await pbAdmin.collection('enrollments').getFullList({
+			filter: `class = "${classId}" && status = "active"`,
+			expand: 'student,student.user',
+			sort: 'joined_at'
+		});
+
+		// ดึงข้อมูล assignments และ submissions เพื่อคำนวณสถิติ
+		const assignments = await pbAdmin.collection('assignments').getFullList({
+			filter: `class = "${classId}" && status = "published"`
+		});
+
+		const studentStats = await Promise.all(enrollments.map(async (enrollment) => {
+			const studentId = enrollment.student;
+			const studentUser = enrollment.expand?.student?.expand?.user || enrollment.expand?.student;
+			
+			// คำนวณสถิติการส่งงาน
+			const submissions = await pbAdmin.collection('submissions').getFullList({
+				filter: `student = "${studentId}" && assignment.class = "${classId}"`
+			});
+
+			const totalAssignments = assignments.length;
+			const submittedAssignments = submissions.length;
+			const gradedSubmissions = submissions.filter(s => s.grade !== null && s.grade !== undefined);
+			const averageGrade = gradedSubmissions.length > 0 ? 
+				gradedSubmissions.reduce((sum, s) => sum + Number(s.grade || 0), 0) / gradedSubmissions.length : 0;
+
+			return {
+				enrollment_id: enrollment.id,
+				student: {
+					id: studentId,
+					user_id: studentUser?.id,
+					name: studentUser?.name || `${studentUser?.first_name || ''} ${studentUser?.last_name || ''}`.trim() || studentUser?.email,
+					email: studentUser?.email,
+					student_id: enrollment.expand?.student?.student_id
+				},
+				joined_at: enrollment.joined_at,
+				role_in_class: enrollment.role_in_class || 'student',
+				progress: {
+					total_assignments: totalAssignments,
+					submitted_assignments: submittedAssignments,
+					graded_assignments: gradedSubmissions.length,
+					average_grade: Math.round(averageGrade * 100) / 100,
+					completion_rate: totalAssignments > 0 ? Math.round((submittedAssignments / totalAssignments) * 100) : 0
+				}
+			};
+		}));
+
+		res.json({
+			success: true,
+			class: classRecord,
+			students: studentStats,
+			total_students: studentStats.length,
+			class_statistics: {
+				total_assignments: assignments.length,
+				average_completion_rate: studentStats.length > 0 ? 
+					Math.round(studentStats.reduce((sum, s) => sum + s.progress.completion_rate, 0) / studentStats.length) : 0
+			}
+		});
+
+	} catch (e) {
+		console.error('Error fetching class students:', e);
+		res.status(500).json({ success: false, message: e?.message || String(e) });
+	}
+});
+
+// Get class statistics (for teachers/admins)
+router.get('/:id/statistics', pbAuth, async (req, res) => {
+	try {
+		const classId = req.params.id;
+		const userId = req.user?.id;
+		const role = req.user?.role;
+
+		// ตรวจสอบสิทธิ์
+		const classRecord = await pbAdmin.collection('classes').getOne(classId);
+		const isTeacher = classRecord.teacher === userId;
+		const isAdmin = role === 'admin';
+		
+		if (!isTeacher && !isAdmin) {
+			return res.status(403).json({ success: false, message: 'Access denied' });
+		}
+
+		// ดึงสถิติต่างๆ
+		const enrollments = await pbAdmin.collection('enrollments').getFullList({
+			filter: `class = "${classId}" && status = "active"`
+		});
+
+		const assignments = await pbAdmin.collection('assignments').getFullList({
+			filter: `class = "${classId}"`
+		});
+
+		const submissions = await pbAdmin.collection('submissions').getFullList({
+			filter: `assignment.class = "${classId}"`
+		});
+
+		const quizzes = await pbAdmin.collection('quizzes').getFullList({
+			filter: `class = "${classId}"`
+		});
+
+		const quizAttempts = await pbAdmin.collection('quiz_attempts').getFullList({
+			filter: `quiz.class = "${classId}"`
+		});
+
+		const materials = await pbAdmin.collection('materials').getFullList({
+			filter: `class = "${classId}"`
+		});
+
+		// คำนวณสถิติ
+		const totalStudents = enrollments.length;
+		const totalAssignments = assignments.length;
+		const publishedAssignments = assignments.filter(a => a.status === 'published').length;
+		const totalSubmissions = submissions.length;
+		const gradedSubmissions = submissions.filter(s => s.grade !== null && s.grade !== undefined);
+		const averageGrade = gradedSubmissions.length > 0 ?
+			gradedSubmissions.reduce((sum, s) => sum + Number(s.grade || 0), 0) / gradedSubmissions.length : 0;
+
+		const totalQuizzes = quizzes.length;
+		const publishedQuizzes = quizzes.filter(q => q.status === 'published').length;
+		const completedQuizAttempts = quizAttempts.filter(a => a.status === 'submitted');
+
+		res.json({
+			success: true,
+			class: classRecord,
+			statistics: {
+				students: {
+					total: totalStudents,
+					active: enrollments.filter(e => e.status === 'active').length
+				},
+				assignments: {
+					total: totalAssignments,
+					published: publishedAssignments,
+					draft: assignments.filter(a => a.status === 'draft').length
+				},
+				submissions: {
+					total: totalSubmissions,
+					graded: gradedSubmissions.length,
+					pending: totalSubmissions - gradedSubmissions.length,
+					average_grade: Math.round(averageGrade * 100) / 100
+				},
+				quizzes: {
+					total: totalQuizzes,
+					published: publishedQuizzes,
+					total_attempts: quizAttempts.length,
+					completed_attempts: completedQuizAttempts.length
+				},
+				materials: {
+					total: materials.length
+				},
+				engagement: {
+					submission_rate: totalStudents > 0 && publishedAssignments > 0 ? 
+						Math.round((totalSubmissions / (totalStudents * publishedAssignments)) * 100) : 0,
+					quiz_participation_rate: totalStudents > 0 && publishedQuizzes > 0 ?
+						Math.round((completedQuizAttempts.length / (totalStudents * publishedQuizzes)) * 100) : 0
+				}
+			}
+		});
+
+	} catch (e) {
+		console.error('Error fetching class statistics:', e);
+		res.status(500).json({ success: false, message: e?.message || String(e) });
+	}
+});
+
 // Update class by id (teacher or admin)
-router.put('/:id', pbAuth, async (req, res) => {
+const updateClassHandler = async (req, res) => {
 	try {
 		const id = req.params.id;
 		const existing = await pbAdmin.collection('classes').getOne(id).catch(() => null);
@@ -197,19 +426,22 @@ router.put('/:id', pbAuth, async (req, res) => {
 		const isAdmin = req.user?.role === 'admin';
 		if (!isTeacher && !isAdmin) return res.status(403).json({ success: false, message: 'Forbidden' });
 
-			// Allow updating name/section/teacher
-			const { name, section, teacher } = req.body || {};
-			const data = {};
-			if (typeof name !== 'undefined') data.name = name;
-			if (typeof section !== 'undefined') data.section = section;
-			if (typeof teacher !== 'undefined') data.teacher = teacher;
+		// Allow updating name/section/teacher
+		const { name, section, teacher } = req.body || {};
+		const data = {};
+		if (typeof name !== 'undefined') data.name = name;
+		if (typeof section !== 'undefined') data.section = section;
+		if (typeof teacher !== 'undefined') data.teacher = teacher;
 
-			const updated = await pbAdmin.collection('classes').update(id, data);
-			res.json({ success: true, class: updated });
+		const updated = await pbAdmin.collection('classes').update(id, data);
+		res.json({ success: true, class: updated });
 	} catch (e) {
 		res.status(500).json({ success: false, message: e?.message || String(e) });
 	}
-});
+};
+
+router.put('/:id', pbAuth, updateClassHandler);
+router.patch('/:id', pbAuth, updateClassHandler);
 
 // Delete class by id (teacher or admin)
 router.delete('/:id', pbAuth, async (req, res) => {

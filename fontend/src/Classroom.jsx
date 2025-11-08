@@ -1,10 +1,11 @@
 // src/Classroom.jsx
 import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import './teacher-home.css'
+import './classroom.css'
 import pb from './pbClient'
 import apiFetch from './api'
 import StudentSidebar from './StudentSidebar'
+import TeacherSidebar from './TeacherSidebar'
 import UserProfile from './UserProfile'
 
 export default function Classroom() {
@@ -59,13 +60,53 @@ export default function Classroom() {
   const [showMeet, setShowMeet] = useState(false)
   const [meetForm, setMeetForm] = useState({ topic: '', time: '' })
 
-  const handleCreateMeet = (e) => {
+  const handleCreateMeet = async (e) => {
     e?.preventDefault?.()
     const topic = meetForm.topic.trim() || 'Class Meet'
-    const time  = meetForm.time.trim()  || 'Now'
-    setShowMeet(false)
-    setMeetForm({ topic: '', time: '' })
-    navigate(`/meet?topic=${encodeURIComponent(topic)}&time=${encodeURIComponent(time)}`)
+    const time = meetForm.time.trim() || new Date().toISOString().slice(0, 16)
+    
+    try {
+      const payload = {
+        type: 'meeting',
+        title: topic,
+        detail: `Meeting: ${topic}`,
+        start_date: time,
+        end_date: time,
+        link: ''
+      }
+      
+      const apiRes = await createPostToAPI(payload)
+      
+      if (apiRes.ok) {
+        const id = apiRes.id || 'local_' + Date.now()
+        const meetingCode = apiRes.meeting_code || 'MEET' + Math.random().toString(36).substr(2, 4).toUpperCase()
+        
+        // Add to posts feed
+        setPosts(prev => [{
+          id,
+          type: 'meeting',
+          title: topic,
+          dateLabel: new Date(time).toLocaleString('en-US', { 
+            year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' 
+          }),
+          detail: `Meeting: ${topic}`,
+          section: '',
+          meetingCode,
+          meetingLink: '',
+        }, ...prev])
+        
+        setShowMeet(false)
+        setMeetForm({ topic: '', time: '' })
+        
+        // Optionally navigate to meet page with the code
+        navigate(`/meet?topic=${encodeURIComponent(topic)}&code=${meetingCode}`)
+      } else {
+        alert('Failed to create meeting: ' + (apiRes.error || 'Unknown error'))
+      }
+    } catch (error) {
+      console.error('Error creating meeting:', error)
+      alert('Error creating meeting: ' + error.message)
+    }
   }
 
   // ---------------- Create (Assignment/Material) modal ----------------
@@ -96,6 +137,7 @@ export default function Classroom() {
   const [posts, setPosts] = useState([
     {
       id: 'p1',
+      assignmentId: 'matrix',
       type: 'assignment',
       title: 'Thanchanok Konsuag : New Assignment - Matrix',
       dateLabel: '3 Oct. 2025, 23:59',
@@ -130,7 +172,14 @@ export default function Classroom() {
 
   useEffect(() => {
     try {
-      const active = localStorage.getItem('activeClassId')
+      let active = localStorage.getItem('activeClassId')
+      
+      // Clean classId - remove any :1 suffix
+      if (active && active.includes(':')) {
+        active = active.split(':')[0]
+        localStorage.setItem('activeClassId', active) // Update localStorage with clean ID
+      }
+      
       if (active) {
         ;(async () => {
           try {
@@ -148,7 +197,7 @@ export default function Classroom() {
             }
             setClassInfo(classData)
 
-            // 2. ดึง announcements และ assignments มารวมกัน
+            // 2. ดึง announcements, assignments, materials และ meetings มารวมกัน
             const allPosts = []
 
             // ดึง announcements
@@ -180,28 +229,133 @@ export default function Classroom() {
               if (assignmentsRes.ok) {
                 const aData = await assignmentsRes.json()
                 const assignments = aData?.items || []
+                
+                // บันทึกข้อมูล assignments ลง localStorage สำหรับ AssignmentDetail
+                const assignmentsForStorage = assignments.map(assign => ({
+                  id: assign.id,
+                  title: assign.title,
+                  description: assign.description,
+                  points: assign.points,
+                  due_date: assign.due_date,
+                  due_time: assign.due_time || '23:59',
+                  created: assign.created,
+                  teacher: assign.teacher,
+                  author: assign.expand?.teacher?.name || assign.expand?.teacher?.email || 'Unknown Teacher',
+                  class: assign.class,
+                  files: assign.files || []
+                }))
+                localStorage.setItem('assignments', JSON.stringify(assignmentsForStorage))
+                console.log('Saved assignments to localStorage:', assignmentsForStorage)
+
                 assignments.forEach(assign => {
+                  // แยก links จาก description ถ้ามี
+                  let description = assign.description || '';
+                  let youtubeUrl = '';
+                  let otherLink = '';
+                  let section = '';
+
+                  // ถ้ามี Links: ใน description ให้แยกออก
+                  const linksMatch = description.match(/\n\nLinks:\n(.+)$/s);
+                  if (linksMatch) {
+                    description = description.replace(/\n\nLinks:\n(.+)$/s, '');
+                    const linksText = linksMatch[1];
+                    const youtubeMatch = linksText.match(/YouTube: (.+)/);
+                    const linkMatch = linksText.match(/Link: (.+)/);
+                    const sectionMatch = linksText.match(/Section: (.+)/);
+                    
+                    if (youtubeMatch) youtubeUrl = youtubeMatch[1].trim();
+                    if (linkMatch) otherLink = linkMatch[1].trim();
+                    if (sectionMatch) section = sectionMatch[1].trim();
+                  }
+
                   allPosts.push({
                     id: assign.id,
                     type: 'assignment',
                     title: assign.title || 'Assignment',
-                    dateLabel: assign.dueDate ? new Date(assign.dueDate).toLocaleString('en-US', { 
+                    dateLabel: assign.due_date ? new Date(assign.due_date).toLocaleString('en-US', { 
                       year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' 
                     }) : 'No due date',
-                    detail: assign.description || '',
-                    section: assign.section || 'M4/1',
-                    dueDate: assign.dueDate || '',
-                    dueTime: assign.dueTime || '',
+                    detail: description,
+                    section: section || 'M4/1',
+                    dueDate: assign.due_date || '',
+                    dueTime: '',
                     point: assign.points || 0,
                     coin: 0,
-                    youtubeUrl: assign.youtubeUrl || '',
-                    otherLink: assign.otherLink || '',
+                    youtubeUrl: youtubeUrl,
+                    otherLink: otherLink,
                     files: [],
                   })
                 })
               }
             } catch (err) {
               console.warn('Error fetching assignments:', err)
+            }
+
+            // ดึง materials
+            try {
+              const materialsRes = await apiFetch(`/materials/class/${active}`)
+              if (materialsRes.ok) {
+                const mData = await materialsRes.json()
+                const materials = mData?.materials || []
+                materials.forEach(material => {
+                  // แยก links จาก JSON ถ้ามี
+                  let youtubeUrl = '';
+                  let otherLink = '';
+                  
+                  try {
+                    if (material.links) {
+                      const links = typeof material.links === 'string' 
+                        ? JSON.parse(material.links) 
+                        : material.links;
+                      youtubeUrl = links.youtubeUrl || '';
+                      otherLink = links.otherLink || '';
+                    }
+                  } catch (e) {
+                    console.warn('Error parsing material links:', e);
+                  }
+
+                  allPosts.push({
+                    id: material.id,
+                    type: 'material',
+                    title: material.title || 'Material',
+                    dateLabel: new Date(material.created).toLocaleString('en-US', { 
+                      year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' 
+                    }),
+                    detail: material.description || '',
+                    section: '',
+                    youtubeUrl: youtubeUrl,
+                    otherLink: otherLink,
+                    files: [],
+                  })
+                })
+              }
+            } catch (err) {
+              console.warn('Error fetching materials:', err)
+            }
+
+            // ดึง meetings
+            try {
+              const meetingsRes = await apiFetch(`/meetings/class/${active}`)
+              if (meetingsRes.ok) {
+                const mData = await meetingsRes.json()
+                const meetings = mData?.meetings || []
+                meetings.forEach(meeting => {
+                  allPosts.push({
+                    id: meeting.id,
+                    type: 'meeting',
+                    title: meeting.title || 'Meeting',
+                    dateLabel: new Date(meeting.start_date).toLocaleString('en-US', { 
+                      year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' 
+                    }),
+                    detail: meeting.desciption || '',
+                    section: '',
+                    meetingCode: meeting.meeting_code || '',
+                    meetingLink: meeting.meeting_link || '',
+                  })
+                })
+              }
+            } catch (err) {
+              console.warn('Error fetching meetings:', err)
             }
 
             // เรียงตามวันที่ล่าสุด
@@ -382,50 +536,184 @@ export default function Classroom() {
     else setTab('classroom')
   }, [location.pathname])
 
-  // ---------------- API stub (เตรียมต่อ backend) ----------------
+  // ---------------- API functions ----------------
   async function createPostToAPI(payload) {
-    return { ok: true, id: 'p' + Math.random().toString(36).slice(2, 8) }
+    try {
+      let classId = classInfo.id || localStorage.getItem('activeClassId')
+      
+      // Clean classId - remove any :1 suffix that might be appended
+      if (classId && classId.includes(':')) {
+        classId = classId.split(':')[0]
+      }
+      
+      if (!classId) {
+        console.error('No active class ID')
+        return { ok: false, error: 'No active class ID' }
+      }
+
+      console.log('Creating post with classId:', classId, 'type:', payload.type)
+
+      if (payload.type === 'assignment') {
+        // สร้าง FormData สำหรับไฟล์
+        const formData = new FormData();
+        formData.append('title', payload.title);
+        formData.append('description', payload.detail);
+        formData.append('class', classId);
+        formData.append('section', payload.section || '');
+        formData.append('dueDate', payload.dueDate || '');
+        formData.append('dueTime', payload.dueTime || '');
+        formData.append('points', payload.point || 0);
+        formData.append('youtubeUrl', payload.youtubeUrl || '');
+        formData.append('otherLink', payload.otherLink || '');
+
+        // เพิ่มไฟล์ถ้ามี
+        if (payload.files && payload.files.length > 0) {
+          for (let i = 0; i < payload.files.length; i++) {
+            formData.append('attachments', payload.files[i]);
+          }
+        }
+
+        const response = await apiFetch('/assignments', {
+          method: 'POST',
+          body: formData // ไม่ใส่ Content-Type ให้ browser เซ็ตเอง
+        })
+        
+        if (response.ok) {
+          const data = await response.json()
+          return { ok: true, id: data.assignment?.id }
+        }
+        throw new Error('Assignment creation failed')
+        
+      } else if (payload.type === 'material') {
+        // สร้าง FormData สำหรับไฟล์
+        const formData = new FormData();
+        formData.append('title', payload.title);
+        formData.append('description', payload.detail);
+        formData.append('class', classId);
+        formData.append('youtubeUrl', payload.youtubeUrl || '');
+        formData.append('otherLink', payload.otherLink || '');
+
+        // เพิ่มไฟล์ถ้ามี
+        if (payload.files && payload.files.length > 0) {
+          for (let i = 0; i < payload.files.length; i++) {
+            formData.append('file', payload.files[i]);
+          }
+        }
+
+        const response = await apiFetch('/materials', {
+          method: 'POST',
+          body: formData
+        })
+        
+        if (response.ok) {
+          const data = await response.json()
+          return { ok: true, id: data.material?.id }
+        }
+        throw new Error('Material creation failed')
+        
+      } else if (payload.type === 'meeting') {
+        const response = await apiFetch('/meetings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: payload.title,
+            desciption: payload.detail,
+            start_date: payload.start_date,
+            end_date: payload.end_date,
+            class: classId,
+            link: payload.link
+          })
+        })
+        
+        if (response.ok) {
+          const data = await response.json()
+          return { ok: true, id: data.meeting?.id, meeting_code: data.meeting?.meeting_code }
+        }
+        throw new Error('Meeting creation failed')
+        
+      } else if (payload.type === 'announcement') {
+        const response = await apiFetch('/announcements', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: payload.title,
+            content: payload.detail || payload.content,
+            class: classId,
+          })
+        })
+        
+        if (response.ok) {
+          const data = await response.json()
+          return { ok: true, id: data.announcement?.id }
+        }
+        throw new Error('Announcement creation failed')
+      }
+      
+      return { ok: false, error: 'Unknown post type' }
+    } catch (error) {
+      console.error('Error creating post:', error)
+      return { ok: false, error: error.message }
+    }
   }
 
   // ---------------- Submit Create ----------------
   const submitCreate = async (e) => {
     e?.preventDefault?.()
-    if (createType === 'assignment') {
-      const payload = {
-        type: 'assignment',
-        title: `${'Thanchanok Konsuag'} : New Assignment - ${assignForm.name.trim() || 'Untitled'}`,
-        dateLabel: new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', year:'numeric', hour:'2-digit', minute:'2-digit' }),
-        detail: assignForm.detail.trim(),
-        section: assignForm.section,
-        dueDate: assignForm.dueDate || '',
-        dueTime: assignForm.dueTime || '',
-        point: assignForm.point ? Number(assignForm.point) : '',
-        coin: assignForm.coin ? Number(assignForm.coin) : '',
-        youtubeUrl: assignForm.youtubeUrl.trim(),
-        otherLink: assignForm.otherLink.trim(),
-        files: toAttachments(assignForm.files)
+    
+    try {
+      if (createType === 'assignment') {
+        const payload = {
+          type: 'assignment',
+          title: assignForm.name.trim() || 'Untitled Assignment',
+          detail: assignForm.detail.trim(),
+          section: assignForm.section,
+          dueDate: assignForm.dueDate || '',
+          dueTime: assignForm.dueTime || '',
+          point: assignForm.point ? Number(assignForm.point) : 0,
+          coin: assignForm.coin ? Number(assignForm.coin) : 0,
+          youtubeUrl: assignForm.youtubeUrl.trim(),
+          otherLink: assignForm.otherLink.trim(),
+          files: assignForm.files // ส่ง FileList จริงๆ ไม่ใช่ toAttachments
+        }
+        
+        const apiRes = await createPostToAPI(payload)
+        
+        if (apiRes.ok) {
+          // Success - refresh the feed by refetching all posts
+          window.location.reload() // Simple refresh for now
+        } else {
+          alert('Failed to create assignment: ' + (apiRes.error || 'Unknown error'))
+        }
+        
+        setShowCreate(false)
+        setAssignForm({ name:'', detail:'', section:'M4/1', dueDate:'', dueTime:'', point:'', coin:'', youtubeUrl:'', otherLink:'', files:[] })
+        
+      } else if (createType === 'material') {
+        const payload = {
+          type: 'material',
+          title: materialForm.name.trim() || 'Untitled Material',
+          detail: materialForm.detail.trim(),
+          section: materialForm.section,
+          youtubeUrl: materialForm.youtubeUrl.trim(),
+          otherLink: materialForm.otherLink.trim(),
+          files: materialForm.files // ส่ง FileList จริงๆ ไม่ใช่ toAttachments
+        }
+        
+        const apiRes = await createPostToAPI(payload)
+        
+        if (apiRes.ok) {
+          // Success - refresh the feed
+          window.location.reload()
+        } else {
+          alert('Failed to create material: ' + (apiRes.error || 'Unknown error'))
+        }
+        
+        setShowCreate(false)
+        setMaterialForm({ name:'', detail:'', section:'M4/1', youtubeUrl:'', otherLink:'', files:[] })
       }
-      const apiRes = await createPostToAPI(payload)
-      const id = apiRes?.id || 'local_' + Date.now()
-      setPosts(prev => [{ ...payload, id }, ...prev])
-      setShowCreate(false)
-      setAssignForm({ name:'', detail:'', section:'M4/1', dueDate:'', dueTime:'', point:'', coin:'', youtubeUrl:'', otherLink:'', files:[] })
-    } else {
-      const payload = {
-        type: 'material',
-        title: `${'Thanchanok Konsuag'} : New Material - ${materialForm.name.trim() || 'Untitled'}`,
-        dateLabel: new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', year:'numeric' }),
-        detail: materialForm.detail.trim(),
-        section: materialForm.section,
-        youtubeUrl: materialForm.youtubeUrl.trim(),
-        otherLink: materialForm.otherLink.trim(),
-        files: toAttachments(materialForm.files)
-      }
-      const apiRes = await createPostToAPI(payload)
-      const id = apiRes?.id || 'local_' + Date.now()
-      setPosts(prev => [{ ...payload, id }, ...prev])
-      setShowCreate(false)
-      setMaterialForm({ name:'', detail:'', section:'M4/1', youtubeUrl:'', otherLink:'', files:[] })
+    } catch (error) {
+      console.error('Error submitting create:', error)
+      alert('Error: ' + error.message)
     }
   }
 
@@ -438,17 +726,44 @@ export default function Classroom() {
       ? 'linear-gradient(180deg,#eef2ff,#e0e7ff)'
       : post.type === 'announcement'
       ? 'linear-gradient(180deg,#fef3c7,#fde68a)'
+      : post.type === 'meeting'
+      ? 'linear-gradient(180deg,#fce7f3,#f3e8ff)'
       : 'linear-gradient(180deg,#e6fffa,#d1fae5)'
 
     const badge = post.type === 'assignment'
       ? <Chip color="#e0e7ff">Assignment</Chip>
       : post.type === 'announcement'
       ? <Chip color="#fcd34d">Announcement</Chip>
+      : post.type === 'meeting'
+      ? <Chip color="#e9d5ff">Meeting</Chip>
       : <Chip color="#dcfce7">Material</Chip>
 
-    const handleDelete = () => {
+    const handleDelete = async () => {
       if (confirm('Delete this post?')) {
-        setPosts(prev => prev.filter(p => p.id !== post.id))
+        try {
+          let endpoint = '';
+          if (post.type === 'assignment') endpoint = `/assignments/${post.id}`;
+          else if (post.type === 'material') endpoint = `/materials/${post.id}`;
+          else if (post.type === 'meeting') endpoint = `/meetings/${post.id}`;
+          else if (post.type === 'announcement') endpoint = `/announcements/${post.id}`;
+          
+          if (endpoint) {
+            const response = await apiFetch(endpoint, { method: 'DELETE' });
+            
+            if (response.ok) {
+              setPosts(prev => prev.filter(p => p.id !== post.id));
+              alert('Post deleted successfully!');
+            } else {
+              alert('Failed to delete post');
+            }
+          } else {
+            // Fallback for unknown types
+            setPosts(prev => prev.filter(p => p.id !== post.id));
+          }
+        } catch (error) {
+          console.error('Error deleting post:', error);
+          alert('Error deleting post: ' + error.message);
+        }
       }
     }
 
@@ -456,7 +771,7 @@ export default function Classroom() {
       <div
         className="th-card"
         style={{
-          width: '97%',
+          width: '100%',
           borderRadius: 16,
           overflow: 'hidden',
           boxShadow: '0 16px 40px rgba(15,23,42,.10)',
@@ -464,7 +779,13 @@ export default function Classroom() {
       >
         {/* Header */}
         <div
-          onClick={() => setOpen(o => !o)}
+          onClick={() => {
+            if (post.type === 'assignment' && onOpen) {
+              onOpen() // เรียกเปิดหน้า assignment detail
+            } else {
+              setOpen(o => !o) // แสดง/ซ่อนรายละเอียดแบบเดิม
+            }
+          }}
           style={{
             padding: '14px 18px',
             background: headBg,
@@ -495,6 +816,24 @@ export default function Classroom() {
           )}
           {post.type === 'material' && (
             <div style={{ marginTop:6, fontSize:12, color:'#64748b' }}>{post.dateLabel} • {post.section}</div>
+          )}
+          {post.type === 'meeting' && (
+            <div style={{ marginTop:8, display:'flex', justifyContent:'space-between', alignItems:'center' }}>
+              <div style={{ fontSize:12, color:'#64748b' }}>{post.dateLabel}</div>
+              {post.meetingCode && (
+                <div style={{ 
+                  background:'rgba(139,69,19,0.1)', 
+                  border:'1px solid #d97706', 
+                  borderRadius:8, 
+                  padding:'4px 8px', 
+                  fontSize:12, 
+                  fontWeight:700, 
+                  color:'#92400e' 
+                }}>
+                  Code: {post.meetingCode}
+                </div>
+              )}
+            </div>
           )}
         </div>
 
@@ -584,10 +923,14 @@ export default function Classroom() {
     )
   }
 
+  // Check user role for sidebar selection
+  const userRole = currentUser.role || localStorage.getItem('role') || '';
+  const isStudent = userRole.toLowerCase() === 'student';
+
   return (
     <div className="th-root">
-      {/* ===== Sidebar (match Home - switch by role) ===== */}
-      <StudentSidebar />
+      {/* ===== Sidebar (switch by role) ===== */}
+      {isStudent ? <StudentSidebar /> : <TeacherSidebar />}
 
       {/* ===== Main ===== */}
       <main className="th-main th-main-rel">
@@ -601,9 +944,9 @@ export default function Classroom() {
           {[
             ['classroom',   'Classroom',   () => navigate('/classroom')],
             ['assignments', 'Assignments', () => navigate('/assignments/review')],
-            ['members',     'Members',     () => navigate('/classroom/members')],
-            ['grades',      'Grades',      () => navigate('/classroom/grades')],
-            ['dashboard',   'Dashboard',   () => navigate('/classroom/dashboard')],
+            ['members',     'Members',     () => navigate('/classroom/members', { state: { classId: classInfo.id || localStorage.getItem('activeClassId') } })],
+            ['grades',      'Grades',      () => navigate('/classroom/grades', { state: { classId: classInfo.id || localStorage.getItem('activeClassId') } })],
+            ['dashboard',   'Dashboard',   () => navigate('/classroom/dashboard', { state: { classId: classInfo.id || localStorage.getItem('activeClassId') } })],
           ].map(([key, label, go]) => {
             const active = tab === key
             return (
@@ -645,7 +988,7 @@ export default function Classroom() {
 
         {/* Header */}
         <section className="th-card" style={{
-          width: '97%',
+          width: '100%',
           background: 'linear-gradient(135deg,#b58cff,#8ea5ff)',
           color: '#fff',
           borderRadius: 18,
@@ -658,9 +1001,9 @@ export default function Classroom() {
         </section>
 
         {/* Grid 2 columns */}
-        <div style={{ display: 'grid', gridTemplateColumns: '260px 1fr', gap: 18, alignItems: 'start', marginTop: 14 }}>
+        <div className="classroom-layout">
           {/* Left */}
-          <aside style={{ display: 'grid', gap: 14 }}>
+          <aside className="classroom-sidebar">
             {/* Meet (ซ้ายเป็น Join) */}
             <div className="th-card" style={{ padding: 14, borderRadius: 16, boxShadow:'0 14px 36px rgba(15,23,42,.12)' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -685,87 +1028,100 @@ export default function Classroom() {
           </aside>
 
           {/* Right: Feed */}
-          <section style={{ display: 'grid', gap: 14 }}>
-            {/* Post box (Announcement) */}
+          <section className="classroom-feed">
+            {/* Post box (Announcement) - แบบเต็ม */}
             <div className="th-card" style={{
-              width: '97%',
-              display: 'grid',
-              gridTemplateColumns: '34px 1fr 50px',
-              alignItems: 'center',
-              gap: 12,
-              padding: '10px 12px',
+              padding: '10px 5px',
               borderRadius: 16,
-              boxShadow:'0 14px 36px rgba(15,23,42,.12)'
+              boxShadow:'0 14px 36px rgba(15,23,42,.12)',
+              width: '100%',
             }}>
-              <div style={{ width: 30, height: 30, borderRadius: 16, background: '#A3E887', display: 'grid', placeItems: 'center' }}>🙂</div>
-              <input 
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+                <div style={{ width: 30, height: 30, borderRadius: 16, background: '#A3E887', display: 'grid', placeItems: 'center' }}>🙂</div>
+                <div style={{ fontSize: 15, fontWeight: 600, color: '#374151' }}>Share an announcement</div>
+              </div>
+              <textarea 
                 className="th-input" 
                 placeholder="Announce something to your class..." 
-                style={{ height: 38, borderRadius: 12 }}
+                style={{ 
+                  height: 80, 
+                  borderRadius: 12, 
+                  resize: 'vertical',
+                  width: '100%',
+                  marginBottom: 10
+                }}
                 value={announcementForm.title}
                 onChange={(e) => setAnnouncementForm(v => ({ ...v, title: e.target.value }))}
               />
-              <button
-                onClick={async () => {
-                  if (!announcementForm.title.trim()) {
-                    alert('Please enter announcement text')
-                    return
-                  }
-                  const classId = localStorage.getItem('activeClassId')
-                  if (!classId) {
-                    alert('No class selected')
-                    return
-                  }
-                  try {
-                    const res = await apiFetch('/announcements', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({
-                        title: announcementForm.title.trim(),
-                        message: announcementForm.message || '',
-                        classId: classId,
-                      })
-                    })
-                    if (res.ok) {
-                      const data = await res.json()
-                      const newAnnouncement = data?.announcement || {
-                        id: 'a' + Date.now(),
-                        title: announcementForm.title,
-                        content: announcementForm.message,
-                        created: new Date().toISOString(),
-                      }
-                      setPosts(prev => [{
-                        id: newAnnouncement.id,
-                        type: 'announcement',
-                        title: newAnnouncement.title,
-                        dateLabel: new Date(newAnnouncement.created).toLocaleString('en-US'),
-                        detail: newAnnouncement.content || '',
-                        section: '',
-                      }, ...prev])
-                      setAnnouncementForm({ title: '', message: '' })
-                      alert('Announcement posted!')
-                    } else {
-                      alert('Failed to post announcement')
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <button
+                  onClick={async () => {
+                    if (!announcementForm.title.trim()) {
+                      alert('Please enter announcement text')
+                      return
                     }
-                  } catch (err) {
-                    console.error('Error posting announcement:', err)
-                    alert('Error posting announcement')
-                  }
-                }}
-                style={{
-                  background: 'linear-gradient(180deg,#6366f1,#4f46e5)',
-                  color: '#fff',
-                  border: 0,
-                  borderRadius: 8,
-                  padding: '6px 12px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  fontSize: 12
-                }}
-                title="Post announcement"
-              >
-                ➤
-              </button>
+                    let classId = localStorage.getItem('activeClassId')
+                    
+                    // Clean classId - remove any :1 suffix
+                    if (classId && classId.includes(':')) {
+                      classId = classId.split(':')[0]
+                    }
+                    
+                    if (!classId) {
+                      alert('No class selected')
+                      return
+                    }
+                    try {
+                      const res = await apiFetch('/announcements', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          title: announcementForm.title.trim(),
+                          content: announcementForm.message || '',
+                          class: classId,
+                        })
+                      })
+                      if (res.ok) {
+                        const data = await res.json()
+                        const newAnnouncement = data?.announcement || {
+                          id: 'a' + Date.now(),
+                          title: announcementForm.title,
+                          content: announcementForm.message,
+                          created: new Date().toISOString(),
+                        }
+                        setPosts(prev => [{
+                          id: newAnnouncement.id,
+                          type: 'announcement',
+                          title: newAnnouncement.title,
+                          dateLabel: new Date(newAnnouncement.created).toLocaleString('en-US'),
+                          detail: newAnnouncement.content || '',
+                          section: '',
+                        }, ...prev])
+                        setAnnouncementForm({ title: '', message: '' })
+                        alert('Announcement posted!')
+                      } else {
+                        alert('Failed to post announcement')
+                      }
+                    } catch (err) {
+                      console.error('Error posting announcement:', err)
+                      alert('Error posting announcement')
+                    }
+                  }}
+                  style={{
+                    background: 'linear-gradient(180deg,#6366f1,#4f46e5)',
+                    color: '#fff',
+                    border: 0,
+                    borderRadius: 10,
+                    padding: '10px 20px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    fontSize: 13
+                  }}
+                  title="Post announcement"
+                >
+                  Post
+                </button>
+              </div>
             </div>
 
             {/* Feed items */}
@@ -774,7 +1130,13 @@ export default function Classroom() {
                 key={p.id}
                 post={p}
                 onOpen={() => {
-                  if (p.type === 'assignment') navigate('/assignment/42')
+                  if (p.type === 'assignment') {
+                    // นำทางไปหน้า AssignmentDetail (card สีขาว) แทน StudentAssignmentDetail
+                    navigate(`/assignment/${p.assignmentId || p.id || 'matrix'}`)
+                  } else if (p.type === 'material') {
+                    // สำหรับ materials ใช้หน้าเดิม
+                    navigate(`/material/${p.materialId || p.id}`)
+                  }
                 }}
               />
             ))}
@@ -877,12 +1239,7 @@ export default function Classroom() {
 
                 {/* RIGHT */}
                 <div className="th-card" style={{ padding: 16, borderRadius: 18 }}>
-                  <div style={{ fontSize: 12, color: '#6b7280', marginBottom: 6 }}>For</div>
-                  <select className="th-input" value={assignForm.section} onChange={(e)=>setAssignForm(v=>({...v, section:e.target.value}))}>
-                    <option>M4/1</option><option>M4/2</option>
-                  </select>
-
-                  <div style={{ fontSize: 12, color: '#6b7280', margin: '12px 0 6px' }}>Due date</div>
+                  <div style={{ fontSize: 12, color: '#6b7280', marginBottom: 6 }}>Due date</div>
                   <input className="th-input" type="date" value={assignForm.dueDate} onChange={(e)=>setAssignForm(v=>({...v, dueDate:e.target.value}))} />
 
                   <div style={{ fontSize: 12, color: '#6b7280', margin: '12px 0 6px' }}>Due time</div>
@@ -952,11 +1309,6 @@ export default function Classroom() {
 
                 {/* RIGHT */}
                 <div className="th-card" style={{ padding: 16, borderRadius: 18 }}>
-                  <div style={{ fontSize: 12, color: '#6b7280', marginBottom: 6 }}>For</div>
-                  <select className="th-input" value={materialForm.section} onChange={(e)=>setMaterialForm(v=>({...v, section:e.target.value}))}>
-                    <option>M4/1</option><option>M4/2</option>
-                  </select>
-
                   <div style={{ display:'flex', justifyContent:'flex-end', marginTop:16 }}>
                     <PrimaryBtn type="submit" title="Post">Post</PrimaryBtn>
                   </div>

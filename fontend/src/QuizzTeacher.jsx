@@ -3,18 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import "./teacher-home.css";
 import TeacherSidebar from './TeacherSidebar'
+import UserProfile from './UserProfile'
 
 export default function QuizzTeacher() {
   const navigate = useNavigate();
   const location = useLocation();
-
-  // ===== Profile / Logout =====
-  const [showProfile, setShowProfile] = useState(false);
-  const handleLogout = () => {
-    localStorage.removeItem("role");
-    setShowProfile(false);
-    navigate("/login");
-  };
 
   // ===== Data (โหลด/เซฟ localStorage) =====
   const [quizzes, setQuizzes] = useState(() => {
@@ -181,48 +174,8 @@ export default function QuizzTeacher() {
           className="th-topbar"
           style={{ display: "flex", justifyContent: "flex-end" }}
         >
-          <button
-            className="th-avatar"
-            title="profile"
-            onClick={() => setShowProfile((v) => !v)}
-          >
-            🙂 
-          </button>
+          <UserProfile />
         </div>
-
-        {/* Profile popover */}
-        {showProfile && (
-          <>
-            <div
-              onClick={() => setShowProfile(false)}
-              style={{
-                position: "fixed",
-                inset: 0,
-                background: "rgba(15,23,42,.35)",
-                zIndex: 30,
-              }}
-            />
-            <div
-              style={{
-                position: "fixed",
-                right: 20,
-                top: 56,
-                background: "#fff",
-                borderRadius: 10,
-                boxShadow: "0 10px 30px rgba(15,23,42,.18)",
-                padding: 12,
-                zIndex: 40,
-                minWidth: 180,
-              }}
-            >
-              <div className="th-profile-title">Profile</div>
-              <div className="th-profile-row">Role: Teacher</div>
-              <button className="th-btn-logout" onClick={handleLogout}>
-                Logout
-              </button>
-            </div>
-          </>
-        )}
 
         <h2 style={{ margin: "6px 0 10px", color: "#0f172a" }}>QUIZ</h2>
 

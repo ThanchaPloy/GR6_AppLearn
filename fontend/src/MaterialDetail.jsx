@@ -2,18 +2,11 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import './teacher-home.css'
 import TeacherSidebar from './TeacherSidebar'
+import UserProfile from './UserProfile'
 
 export default function MaterialDetail() {
   const navigate = useNavigate()
   const { materialId } = useParams()
-
-  // ===== Profile / Logout =====
-  const [showProfile, setShowProfile] = useState(false)
-  const handleLogout = () => {
-    localStorage.removeItem('role')
-    setShowProfile(false)
-    navigate('/login')
-  }
 
   const IconBtn = ({ title, onClick, children }) => (
     <button className="th-iconbtn" title={title} aria-label={title} onClick={onClick}>
@@ -70,18 +63,8 @@ export default function MaterialDetail() {
       <main className="th-main th-main-rel">
         {/* Topbar: โปรไฟล์ + logout */}
         <div className="th-topbar" style={{ justifyContent: 'flex-end' }}>
-          <button className="th-avatar" title="profile" onClick={() => setShowProfile(v => !v)}>🙂</button>
+          <UserProfile />
         </div>
-        {showProfile && (
-          <>
-            <div className="th-profile-backdrop" onClick={() => setShowProfile(false)} />
-            <div className="th-profile-pop">
-              <div className="th-profile-title">Profile</div>
-              <div className="th-profile-row">Role: Teacher</div>
-              <button className="th-btn-logout" onClick={handleLogout}>Logout</button>
-            </div>
-          </>
-        )}
 
         {/* Tabs */}
         <div style={{ display: 'flex', gap: 18, margin: '6px 0 12px' }}>

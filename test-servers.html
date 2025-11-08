@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Servers</title>
+    <script>
+        async function testServers() {
+            console.log('Testing servers...');
+            
+            // Test frontend
+            try {
+                const frontendResponse = await fetch('http://localhost:5173');
+                console.log('Frontend status:', frontendResponse.status);
+                if (frontendResponse.ok) {
+                    console.log('✅ Frontend server is running');
+                } else {
+                    console.log('⚠️ Frontend server returned error:', frontendResponse.status);
+                }
+            } catch (e) {
+                console.log('❌ Frontend server not accessible:', e.message);
+            }
+            
+            // Test backend
+            try {
+                const backendResponse = await fetch('http://localhost:3002');
+                console.log('Backend status:', backendResponse.status);
+                if (backendResponse.ok) {
+                    console.log('✅ Backend server is running');
+                } else {
+                    console.log('⚠️ Backend server returned error:', backendResponse.status);
+                }
+            } catch (e) {
+                console.log('❌ Backend server not accessible:', e.message);
+            }
+            
+            // Test PocketBase
+            try {
+                const pbResponse = await fetch('http://localhost:8090/api/health');
+                console.log('PocketBase status:', pbResponse.status);
+                if (pbResponse.ok) {
+                    console.log('✅ PocketBase is running');
+                } else {
+                    console.log('⚠️ PocketBase returned error:', pbResponse.status);
+                }
+            } catch (e) {
+                console.log('❌ PocketBase not accessible:', e.message);
+            }
+            
+            // Test backend API endpoints
+            try {
+                const apiResponse = await fetch('http://localhost:3002/api/test');
+                console.log('Backend API status:', apiResponse.status);
+            } catch (e) {
+                console.log('❌ Backend API error:', e.message);
+            }
+        }
+        
+        testServers();
+    </script>
+</head>
+<body>
+    <h1>Server Test</h1>
+    <p>Check console for server status</p>
+    <p>Open browser console (F12) to see test results</p>
+</body>
+</html>

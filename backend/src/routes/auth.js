@@ -92,4 +92,168 @@ router.post('/login', async (req, res) => {
 router.get('/me', pbAuth, (req, res) => res.json({ success: true, user: req.user, token: res.locals.pbToken }));
 router.post('/logout', (_req, res) => res.json({ success: true, message: 'Logout: remove token on client' }));
 
+// Student-specific login
+router.post('/student/login', async (req, res) => {
+  try {
+    const { email, password, student_id } = req.body || {};
+    
+    console.log('[auth] Student login attempt:', { email, student_id });
+    
+    if ((!email && !student_id) || !password) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Email/Student ID and password are required' 
+      });
+    }
+    
+    // ลองหา student
+    let student;
+    try {
+      const filter = email ? `email = "${email}"` : `student_id = "${student_id}"`;
+      student = await pbAdmin.collection('students').getFirstListItem(filter);
+    } catch (e) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid credentials'
+      });
+    }
+    
+    // สร้าง simple session token
+    const token = `student_${student.id}_${Date.now()}`;
+    
+    res.json({
+      success: true,
+      user: {
+        id: student.id,
+        name: student.name,
+        email: student.email,
+        student_id: student.student_id,
+        type: 'student'
+      },
+      token: token,
+      message: 'Login successful'
+    });
+    
+  } catch (e) {
+    console.error('[auth] Student login error:', e);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Server error' 
+    });
+  }
+});
+
+// Teacher-specific login
+router.post('/teacher/login', async (req, res) => {
+  try {
+    const { email, password } = req.body || {};
+    
+    console.log('[auth] Teacher login attempt:', { email });
+    
+    if (!email || !password) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Email and password are required' 
+      });
+    }
+    
+    // ลองหา teacher
+    let teacher;
+    try {
+      teacher = await pbAdmin.collection('teachers').getFirstListItem(`email = "${email}"`);
+    } catch (e) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid credentials'
+      });
+    }
+    
+    // สร้าง simple session token
+    const token = `teacher_${teacher.id}_${Date.now()}`;
+    
+    res.json({
+      success: true,
+      user: {
+        id: teacher.id,
+        name: teacher.name,
+        email: teacher.email,
+        type: 'teacher'
+      },
+      token: token,
+      message: 'Login successful'
+    });
+    
+  } catch (e) {
+    console.error('[auth] Teacher login error:', e);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Server error' 
+    });
+  }
+});
+
+// Verify custom token
+router.post('/verify', async (req, res) => {
+  try {
+    const authHeader = req.headers.authorization;
+    const token = authHeader ? authHeader.replace('Bearer ', '') : req.body.token;
+    
+    if (!token) {
+      return res.status(401).json({
+        success: false,
+        message: 'No token provided'
+      });
+    }
+    
+    // Parse custom token format: type_id_timestamp
+    const tokenParts = token.split('_');
+    if (tokenParts.length < 3) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid token format'
+      });
+    }
+    
+    const userType = tokenParts[0];
+    const userId = tokenParts[1];
+    
+    let user;
+    try {
+      if (userType === 'student') {
+        user = await pbAdmin.collection('students').getOne(userId);
+        user.type = 'student';
+      } else if (userType === 'teacher') {
+        user = await pbAdmin.collection('teachers').getOne(userId);
+        user.type = 'teacher';
+      } else {
+        throw new Error('Invalid user type');
+      }
+    } catch (e) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid token'
+      });
+    }
+    
+    res.json({
+      success: true,
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        student_id: user.student_id,
+        type: user.type
+      },
+      token: token
+    });
+    
+  } catch (e) {
+    console.error('[auth] Token verification error:', e);
+    res.status(401).json({
+      success: false,
+      message: 'Token verification failed'
+    });
+  }
+});
+
 export default router;

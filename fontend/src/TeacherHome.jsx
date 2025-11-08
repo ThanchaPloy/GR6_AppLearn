@@ -3,7 +3,7 @@ import { useMemo, useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import apiFetch from './api'
 import pb from './pbClient'
-import './teacher-home.css'
+import './home.css'
 import UserProfile from './UserProfile'
 import TeacherSidebar from './TeacherSidebar'
 
@@ -17,16 +17,7 @@ export default function TeacherHome() {
   /* =========================
    *  LocalStorage helpers
    * ========================= */
-  const LS_CLASSES_KEY = 'classes_v1'
   const LS_ACTIVE_KEY  = 'activeClassId'
-
-  // seed เริ่มต้น (ใช้กรณีไม่มีใน localStorage)
-  const SEED = [
-    { id: 1, name: 'Math', section: 'M4/1' },
-    { id: 2, name: 'Math', section: 'M4/2' },
-    { id: 3, name: 'Math', section: 'M4/3' },
-    { id: 4, name: 'Math', section: 'M4/4' },
-  ]
 
   // สร้างพื้นที่ mock ของแต่ละคลาสไว้ให้ Classroom ใช้ต่อ (รองรับ backend ทีหลัง)
   function ensureClassroomStore(classId, name = 'New Class', section = '') {
@@ -59,45 +50,52 @@ export default function TeacherHome() {
     }
   }
 
-  // fetch classes for the current user from backend. If backend fails, fallback to local seed
+  // helper: compute coin total for a class from localStorage mock data
+  function getCoinsForClass(classId) {
+    try {
+      const key = `classroom_${classId}`
+      const data = JSON.parse(localStorage.getItem(key) || 'null')
+      if (!data || !Array.isArray(data.posts)) return 0
+      return data.posts.reduce((s, p) => s + (Number(p.coin) || 0), 0)
+    } catch (e) { return 0 }
+  }
+
+  /* =========================
+   *  STATE (database-driven only)
+   * ========================= */
+  const [classes, setClasses] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  // fetch classes for the current user from backend - database only, no fallback
   useEffect(() => {
     let mounted = true
     ;(async () => {
       try {
+        setLoading(true)
         const res = await apiFetch('/classes/mine')
         if (!res.ok) throw new Error('fetch failed')
         const data = await res.json()
         if (mounted && data?.items) {
           // normalize id to simple number or string
-          const items = data.items.map(it => ({ id: it.id || it._id || it.record?.id, name: it.name || it.title || 'Class', section: it.section || '', code: it.code || it.classcode }))
+          const items = data.items.map(it => ({ 
+            id: it.id || it._id || it.record?.id, 
+            name: it.name || it.title || 'Class', 
+            section: it.section || '', 
+            code: it.code || it.classcode 
+          }))
           setClasses(items)
           items.forEach(c => ensureClassroomStore(c.id, c.name, c.section))
         }
       } catch (err) {
-        // keep existing local classes
-        console.warn('Failed to fetch classes from API, using local seed', err)
+        console.error('Failed to fetch classes from API', err)
+        // Show error state, no fallback to seed data
+        setClasses([])
+      } finally {
+        if (mounted) setLoading(false)
       }
     })()
     return () => { mounted = false }
   }, [])
-
-  /* =========================
-   *  STATE (โหลด/เซฟถาวร)
-   * ========================= */
-  const [classes, setClasses] = useState(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(LS_CLASSES_KEY) || 'null')
-      if (Array.isArray(saved) && saved.length) return saved
-    } catch {}
-    // ถ้ายังไม่เคยมี ให้ seed + เตรียม store ให้แต่ละ class
-    SEED.forEach(c => ensureClassroomStore(c.id, c.name, c.section))
-    return SEED
-  })
-
-  // บันทึกทุกครั้งที่เปลี่ยน
-  useEffect(() => {
-    localStorage.setItem(LS_CLASSES_KEY, JSON.stringify(classes))
-  }, [classes])
 
   const [modal, setModal] = useState({ open: false, id: null, name: '', section: '' })
 
@@ -155,35 +153,63 @@ export default function TeacherHome() {
   const openEdit  = (item) => setModal({ open: true, id: item.id, name: item.name, section: item.section })
   const closeEdit = () => setModal({ open: false, id: null, name: '', section: '' })
   const saveEdit  = () => {
-    setClasses(prev => prev.map(c => (c.id === modal.id ? { ...c, name: modal.name.trim(), section: modal.section.trim() } : c)))
-    // อัปเดต store ของ classroom ด้วย
-    try {
-      const key = `classroom_${modal.id}`
-      const data = JSON.parse(localStorage.getItem(key) || 'null')
-      if (data) {
-        data.name = modal.name.trim()
-        data.section = modal.section.trim()
-        localStorage.setItem(key, JSON.stringify(data))
+    // Update class in database
+    ;(async () => {
+      try {
+        const res = await apiFetch(`/classes/${modal.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ 
+            name: modal.name.trim(), 
+            section: modal.section.trim() 
+          }),
+          headers: { 'Content-Type': 'application/json' }
+        })
+        if (!res.ok) {
+          throw new Error('Failed to update class')
+        }
+        // Only update UI after successful backend update
+        setClasses(prev => prev.map(c => (c.id === modal.id ? { ...c, name: modal.name.trim(), section: modal.section.trim() } : c)))
+        // อัปเดต store ของ classroom ด้วย
+        try {
+          const key = `classroom_${modal.id}`
+          const data = JSON.parse(localStorage.getItem(key) || 'null')
+          if (data) {
+            data.name = modal.name.trim()
+            data.section = modal.section.trim()
+            localStorage.setItem(key, JSON.stringify(data))
+          }
+        } catch {}
+        closeEdit()
+      } catch (err) {
+        console.error('Failed to update class:', err)
+        alert('Failed to update class. Please try again.')
       }
-    } catch {}
-    closeEdit()
+    })()
   }
 
-  // ลบ class + ลบ store classroom_<id> + ถ้าเป็น active ให้เคลียร์
+  // ลบ class + ลบ store classroom_<id> + ถ้าเป็น active ให้เคลียร์ (database-driven)
   const deleteClass = (id) => {
+    if (!confirm('Are you sure you want to delete this class? This action cannot be undone.')) {
+      return
+    }
+
     // attempt to delete on backend, then cleanup local state
     ;(async () => {
       try {
-        await apiFetch(`/classes/${id}`, { method: 'DELETE' })
-      } catch (e) {
-        console.warn('Failed to delete class on backend', e)
+        const res = await apiFetch(`/classes/${id}`, { method: 'DELETE' })
+        if (!res.ok) {
+          throw new Error('Failed to delete class')
+        }
+        // Only remove from UI after successful deletion
+        setClasses(prev => prev.filter(c => c.id !== id))
+        localStorage.removeItem(`classroom_${id}`)
+        const active = localStorage.getItem(LS_ACTIVE_KEY)
+        if (String(active) === String(id)) localStorage.removeItem(LS_ACTIVE_KEY)
+      } catch (err) {
+        console.error('Failed to delete class on backend:', err)
+        alert('Failed to delete class. Please try again.')
       }
     })()
-
-    setClasses(prev => prev.filter(c => c.id !== id))
-    localStorage.removeItem(`classroom_${id}`)
-    const active = localStorage.getItem(LS_ACTIVE_KEY)
-    if (String(active) === String(id)) localStorage.removeItem(LS_ACTIVE_KEY)
   }
 
   // ไปหน้า classroom พร้อม remember active class id
@@ -192,35 +218,55 @@ export default function TeacherHome() {
     navigate('/classroom')
   }
 
-  // Create class → เพิ่มการ์ดใหม่ (ถาวร) + เตรียม store สำหรับ Classroom
+  // Create class → เพิ่มการ์ดใหม่ (database only, no fallback)
   const handleCreate = (e) => {
     e?.preventDefault?.()
     const name = createForm.name.trim() || 'New Class'
     const room = createForm.room.trim() || ''
+    
+    if (!name) {
+      alert('Please enter a class name')
+      return
+    }
+    
     // call backend to create class (admin/teacher only)
     ;(async () => {
       try {
-        const res = await apiFetch('/classes', { method: 'POST', body: JSON.stringify({ name, section: room }), headers: { 'Content-Type': 'application/json' } })
-        if (res.ok) {
-          const data = await res.json()
-          const cls = data?.class || data
-          const id = cls.id || cls._id || cls.record?.id || cls.id
-          const item = { id, name: cls.name || name, section: cls.section || room, code: cls.code }
-          setClasses(prev => [...prev, item])
-          ensureClassroomStore(id, item.name, item.section)
-        } else {
-          // fallback local create
-          const nextId = classes.length ? Math.max(...classes.map(c => (typeof c.id === 'number' ? c.id : 0))) + 1 : 1
-          const newClass = { id: nextId, name, section: room }
-          setClasses(prev => [...prev, newClass])
-          ensureClassroomStore(nextId, name, room)
+        console.log('[TeacherHome] Creating class:', { name, room })
+        const res = await apiFetch('/classes', { 
+          method: 'POST', 
+          body: JSON.stringify({ name, section: room }), 
+          headers: { 'Content-Type': 'application/json' } 
+        })
+        
+        console.log('[TeacherHome] Response status:', res.status)
+        
+        if (!res.ok) {
+          const errorData = await res.json().catch(() => ({}))
+          console.error('[TeacherHome] Create class error:', errorData)
+          
+          if (res.status === 401) {
+            alert('Please login first to create a class')
+          } else if (res.status === 403) {
+            alert('Only teachers and admins can create classes')
+          } else {
+            alert('Failed to create class: ' + (errorData.message || 'Unknown error'))
+          }
+          return
         }
+        
+        const data = await res.json()
+        console.log('[TeacherHome] Class created:', data)
+        const cls = data?.class || data
+        const id = cls.id || cls._id || cls.record?.id
+        const item = { id, name: cls.name || name, section: cls.section || room, code: cls.code }
+        setClasses(prev => [...prev, item])
+        ensureClassroomStore(id, item.name, item.section)
+        
+        alert('Class created successfully!')
       } catch (err) {
-        console.warn('Create class failed, falling back to local', err)
-        const nextId = classes.length ? Math.max(...classes.map(c => (typeof c.id === 'number' ? c.id : 0))) + 1 : 1
-        const newClass = { id: nextId, name, section: room }
-        setClasses(prev => [...prev, newClass])
-        ensureClassroomStore(nextId, name, room)
+        console.error('[TeacherHome] Create class exception:', err)
+        alert('Failed to create class. Please check your connection and try again.')
       } finally {
         setShowCreate(false)
         setCreateForm({ name: '', room: '' })
@@ -290,43 +336,60 @@ export default function TeacherHome() {
 
         {/* Cards */}
         <div className="th-card-grid">
-          {/* การ์ด Add */}
-          <div className="th-card th-card-add" onClick={() => setShowAddMenu(v => !v)} role="button" title="Add class"
-            style={{ display:'grid', placeItems:'center', position:'relative' }}>
-            <div style={{ fontSize: 42, lineHeight: 1, opacity:.9 }}>＋</div>
-
-            {/* เมนู Create/Join บนการ์ด */}
-            {showAddMenu && (
-              <>
-                <div style={{
-                  position:'absolute',
-                  bottom:12, left:12, right:12,
-                  background:'#fff',
-                  borderRadius:12,
-                  boxShadow:'0 12px 30px rgba(2,8,23,.15)',
-                  overflow:'hidden',
-                  zIndex:5
-                }}
-                onClick={e => e.stopPropagation()}>
-                  <button className="th-add-item" style={{width:'100%'}} onClick={() => { setShowCreate(true) }}>
-                    Create class
-                  </button>
-                  <button className="th-add-item" style={{width:'100%'}} onClick={() => { setShowJoin(true) }}>
-                    Join class
-                  </button>
-                </div>
-                <div
-                  onClick={() => setShowAddMenu(false)}
-                  style={{ position:'absolute', inset:0, borderRadius:16 }}
-                />
-              </>
-            )}
+          {/* การ์ด Add - ใช้โครงสร้างเหมือนการ์ดปกติ */}
+          <div className="th-card" style={{ position:'relative' }}>
+            <div className="th-card-head" style={{ background: '#E0E7FF' }}>Add Class</div>
+            <div
+              className="th-card-body"
+              role="button"
+              onClick={() => setShowCreate(true)}
+              title="Add class"
+              style={{ 
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer'
+              }}
+            >
+              <div style={{ fontSize: 48, lineHeight: 1, opacity: 0.6, color: '#6366F1' }}>+</div>
+            </div>
+            <div className="th-card-foot">
+              <div style={{ fontSize: 12, color: '#64748B', marginLeft: 4 }}>Create Class</div>
+            </div>
           </div>
 
+          {/* Loading State */}
+          {loading && (
+            <div style={{ 
+              gridColumn: '1 / -1', 
+              textAlign: 'center', 
+              padding: '40px 20px',
+              color: '#64748B',
+              fontSize: 16
+            }}>
+              Loading classes...
+            </div>
+          )}
+
+          {/* Empty State */}
+          {!loading && classes.length === 0 && (
+            <div style={{ 
+              gridColumn: '1 / -1', 
+              textAlign: 'center', 
+              padding: '40px 20px',
+              color: '#64748B',
+              fontSize: 16
+            }}>
+              No classes found. Click the "+" button to create or join a class.
+            </div>
+          )}
+
           {/* การ์ดคลาสเรียน */}
-          {classes.map(item => (
+          {!loading && classes.map(item => (
             <div key={item.id} className="th-card">
-              <div className="th-card-head">{item.name}</div>
+              <div className="th-card-head">{item.name}
+                <div className="th-coin-badge" title="coins">💰{getCoinsForClass(item.id)}</div>
+              </div>
               <div
                 className="th-card-body"
                 role="button"
@@ -387,31 +450,107 @@ export default function TeacherHome() {
       {/* ===== Modal: Create Class ===== */}
       {showCreate && (
         <div className="th-modal-backdrop" onClick={() => setShowCreate(false)}>
-          <form className="th-modal" onClick={(e) => e.stopPropagation()} onSubmit={handleCreate}>
-            <div className="th-modal-title">Create Class</div>
-            <div className="th-modal-body">
+          <form 
+            className="th-modal" 
+            onClick={(e) => e.stopPropagation()} 
+            onSubmit={handleCreate}
+            style={{
+              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+              borderRadius: 20,
+              maxWidth: 400,
+              width: '90%'
+            }}
+          >
+            <div 
+              className="th-modal-title" 
+              style={{ 
+                color: 'white',
+                fontSize: 18,
+                fontWeight: 600,
+                textAlign: 'center',
+                paddingTop: 24,
+                paddingBottom: 16
+              }}
+            >
+              Create Class
+            </div>
+            <div className="th-modal-body" style={{ padding: '0 24px 20px' }}>
               <input
                 className="th-input"
                 type="text"
                 placeholder="Class name"
                 value={createForm.name}
                 onChange={(e)=>setCreateForm(v=>({...v, name:e.target.value}))}
-                onFocus={(e)=>(e.target.style.boxShadow=C.ring)}
-                onBlur={(e)=>(e.target.style.boxShadow='none')}
+                style={{
+                  background: 'rgba(255,255,255,0.95)',
+                  border: 'none',
+                  borderRadius: 12,
+                  padding: '14px 16px',
+                  fontSize: 15,
+                  marginBottom: 12,
+                  width: '100%',
+                  boxSizing: 'border-box'
+                }}
               />
               <input
                 className="th-input"
                 type="text"
-                placeholder="Room"
+                placeholder="Section"
                 value={createForm.room}
                 onChange={(e)=>setCreateForm(v=>({...v, room:e.target.value}))}
-                onFocus={(e)=>(e.target.style.boxShadow=C.ring)}
-                onBlur={(e)=>(e.target.style.boxShadow='none')}
+                style={{
+                  background: 'rgba(255,255,255,0.95)',
+                  border: 'none',
+                  borderRadius: 12,
+                  padding: '14px 16px',
+                  fontSize: 15,
+                  width: '100%',
+                  boxSizing: 'border-box'
+                }}
               />
             </div>
-            <div className="th-modal-actions">
-              <button type="button" className="th-btn-cancel" onClick={()=>setShowCreate(false)}>cancel</button>
-              <button type="submit" className="th-btn-save">create</button>
+            <div className="th-modal-actions" style={{ display: 'flex', padding: 0, gap: 0 }}>
+              <button 
+                type="button" 
+                className="th-btn-cancel" 
+                onClick={()=>setShowCreate(false)}
+                style={{
+                  flex: 1,
+                  background: 'rgba(255,255,255,0.2)',
+                  color: 'white',
+                  border: 'none',
+                  padding: '16px',
+                  fontSize: 16,
+                  fontWeight: 500,
+                  cursor: 'pointer',
+                  borderBottomLeftRadius: 20,
+                  transition: 'background 0.2s'
+                }}
+                onMouseEnter={(e) => e.target.style.background = 'rgba(255,255,255,0.3)'}
+                onMouseLeave={(e) => e.target.style.background = 'rgba(255,255,255,0.2)'}
+              >
+                cancel
+              </button>
+              <button 
+                type="submit" 
+                className="th-btn-save"
+                style={{
+                  flex: 1,
+                  background: '#4ade80',
+                  color: 'white',
+                  border: 'none',
+                  padding: '16px',
+                  fontSize: 16,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  borderBottomRightRadius: 20,
+                  transition: 'background 0.2s'
+                }}
+                onMouseEnter={(e) => e.target.style.background = '#22c55e'}
+                onMouseLeave={(e) => e.target.style.background = '#4ade80'}
+              >
+                save
+              </button>
             </div>
           </form>
         </div>
