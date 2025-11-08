@@ -19,7 +19,10 @@ router.post('/', pbAuth, async (req, res) => {
 // List assignments for a class
 router.get('/class/:classId', async (req, res) => {
 	try {
-		const list = await pbAdmin.collection('assignments').getFullList({ filter: `class = "${req.params.classId}"` });
+		const list = await pbAdmin.collection('assignments').getFullList({ 
+			filter: `class = "${req.params.classId}"`,
+			sort: '-created'
+		});
 		res.json({ success: true, items: list });
 	} catch (e) {
 		res.status(500).json({ success: false, message: e?.message || String(e) });

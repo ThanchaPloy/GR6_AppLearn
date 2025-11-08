@@ -89,6 +89,9 @@ export default function Classroom() {
     files: [] // FileList
   })
 
+  // ฟอร์ม Announcement
+  const [announcementForm, setAnnouncementForm] = useState({ title: '', message: '' })
+
   // ---------------- Feed ----------------
   const [posts, setPosts] = useState([
     {
@@ -129,46 +132,94 @@ export default function Classroom() {
     try {
       const active = localStorage.getItem('activeClassId')
       if (active) {
-        // fetch class data from backend to get the real class code
         ;(async () => {
           try {
-            const res = await apiFetch(`/classes/${active}`)
-            if (res.ok) {
-              const data = await res.json()
+            // 1. ดึงข้อมูล class
+            const classRes = await apiFetch(`/classes/${active}`)
+            let classData = { id: active, name: 'Class', code: '' }
+            if (classRes.ok) {
+              const data = await classRes.json()
               const cls = data?.class || data
-              setClassInfo({ 
+              classData = { 
                 id: cls.id || active, 
                 name: cls.name || 'Class',
                 code: cls.code || ''
-              })
-            } else {
-              // fallback to localStorage if backend fails
-              const key = `classroom_${active}`
-              const raw = localStorage.getItem(key)
-              if (raw) {
-                const parsed = JSON.parse(raw)
-                setClassInfo({ id: parsed.id || active, name: parsed.name || 'Class', code: '' })
-                if (Array.isArray(parsed.posts) && parsed.posts.length) setPosts(parsed.posts)
-              } else {
-                setClassInfo({ id: active, name: 'Class', code: '' })
               }
             }
-          } catch (err) {
-            // fallback to localStorage
-            const key = `classroom_${active}`
-            const raw = localStorage.getItem(key)
-            if (raw) {
-              const parsed = JSON.parse(raw)
-              setClassInfo({ id: parsed.id || active, name: parsed.name || 'Class', code: '' })
-              if (Array.isArray(parsed.posts) && parsed.posts.length) setPosts(parsed.posts)
-            } else {
-              setClassInfo({ id: active, name: 'Class', code: '' })
+            setClassInfo(classData)
+
+            // 2. ดึง announcements และ assignments มารวมกัน
+            const allPosts = []
+
+            // ดึง announcements
+            try {
+              const announcementsRes = await apiFetch(`/announcements/class/${active}`)
+              if (announcementsRes.ok) {
+                const aData = await announcementsRes.json()
+                const announcements = aData?.items || []
+                announcements.forEach(ann => {
+                  allPosts.push({
+                    id: ann.id,
+                    type: 'announcement',
+                    title: ann.title || 'Announcement',
+                    dateLabel: new Date(ann.created).toLocaleString('en-US', { 
+                      year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' 
+                    }),
+                    detail: ann.content || '',
+                    section: '',
+                  })
+                })
+              }
+            } catch (err) {
+              console.warn('Error fetching announcements:', err)
             }
+
+            // ดึง assignments
+            try {
+              const assignmentsRes = await apiFetch(`/assignments/class/${active}`)
+              if (assignmentsRes.ok) {
+                const aData = await assignmentsRes.json()
+                const assignments = aData?.items || []
+                assignments.forEach(assign => {
+                  allPosts.push({
+                    id: assign.id,
+                    type: 'assignment',
+                    title: assign.title || 'Assignment',
+                    dateLabel: assign.dueDate ? new Date(assign.dueDate).toLocaleString('en-US', { 
+                      year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' 
+                    }) : 'No due date',
+                    detail: assign.description || '',
+                    section: assign.section || 'M4/1',
+                    dueDate: assign.dueDate || '',
+                    dueTime: assign.dueTime || '',
+                    point: assign.points || 0,
+                    coin: 0,
+                    youtubeUrl: assign.youtubeUrl || '',
+                    otherLink: assign.otherLink || '',
+                    files: [],
+                  })
+                })
+              }
+            } catch (err) {
+              console.warn('Error fetching assignments:', err)
+            }
+
+            // เรียงตามวันที่ล่าสุด
+            allPosts.sort((a, b) => {
+              const dateA = new Date(a.dateLabel || 0)
+              const dateB = new Date(b.dateLabel || 0)
+              return dateB - dateA
+            })
+            
+            setPosts(allPosts)
+          } catch (err) {
+            console.error('Error fetching classroom data:', err)
+            setClassInfo({ id: active, name: 'Class', code: '' })
           }
         })()
       }
     } catch (e) {
-      // ignore
+      console.error('Error in classroom useEffect:', e)
     }
   }, [])
 
@@ -385,10 +436,14 @@ export default function Classroom() {
 
     const headBg = post.type === 'assignment'
       ? 'linear-gradient(180deg,#eef2ff,#e0e7ff)'
+      : post.type === 'announcement'
+      ? 'linear-gradient(180deg,#fef3c7,#fde68a)'
       : 'linear-gradient(180deg,#e6fffa,#d1fae5)'
 
     const badge = post.type === 'assignment'
       ? <Chip color="#e0e7ff">Assignment</Chip>
+      : post.type === 'announcement'
+      ? <Chip color="#fcd34d">Announcement</Chip>
       : <Chip color="#dcfce7">Material</Chip>
 
     const handleDelete = () => {
@@ -435,7 +490,10 @@ export default function Classroom() {
               <div>Due {post.dueDate ? new Date(post.dueDate + 'T' + (post.dueTime || '00:00')).toLocaleString('en-GB', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '-'}</div>
             </div>
           )}
-          {post.type !== 'assignment' && (
+          {post.type === 'announcement' && (
+            <div style={{ marginTop:6, fontSize:12, color:'#64748b' }}>{post.dateLabel}</div>
+          )}
+          {post.type === 'material' && (
             <div style={{ marginTop:6, fontSize:12, color:'#64748b' }}>{post.dateLabel} • {post.section}</div>
           )}
         </div>
@@ -628,11 +686,11 @@ export default function Classroom() {
 
           {/* Right: Feed */}
           <section style={{ display: 'grid', gap: 14 }}>
-            {/* Post box (Quick) */}
+            {/* Post box (Announcement) */}
             <div className="th-card" style={{
               width: '97%',
               display: 'grid',
-              gridTemplateColumns: '34px 1fr',
+              gridTemplateColumns: '34px 1fr 50px',
               alignItems: 'center',
               gap: 12,
               padding: '10px 12px',
@@ -640,7 +698,74 @@ export default function Classroom() {
               boxShadow:'0 14px 36px rgba(15,23,42,.12)'
             }}>
               <div style={{ width: 30, height: 30, borderRadius: 16, background: '#A3E887', display: 'grid', placeItems: 'center' }}>🙂</div>
-              <input className="th-input" placeholder="Thanchanok , post something to your class..." style={{ height: 38, borderRadius: 12 }} />
+              <input 
+                className="th-input" 
+                placeholder="Announce something to your class..." 
+                style={{ height: 38, borderRadius: 12 }}
+                value={announcementForm.title}
+                onChange={(e) => setAnnouncementForm(v => ({ ...v, title: e.target.value }))}
+              />
+              <button
+                onClick={async () => {
+                  if (!announcementForm.title.trim()) {
+                    alert('Please enter announcement text')
+                    return
+                  }
+                  const classId = localStorage.getItem('activeClassId')
+                  if (!classId) {
+                    alert('No class selected')
+                    return
+                  }
+                  try {
+                    const res = await apiFetch('/announcements', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        title: announcementForm.title.trim(),
+                        message: announcementForm.message || '',
+                        classId: classId,
+                      })
+                    })
+                    if (res.ok) {
+                      const data = await res.json()
+                      const newAnnouncement = data?.announcement || {
+                        id: 'a' + Date.now(),
+                        title: announcementForm.title,
+                        content: announcementForm.message,
+                        created: new Date().toISOString(),
+                      }
+                      setPosts(prev => [{
+                        id: newAnnouncement.id,
+                        type: 'announcement',
+                        title: newAnnouncement.title,
+                        dateLabel: new Date(newAnnouncement.created).toLocaleString('en-US'),
+                        detail: newAnnouncement.content || '',
+                        section: '',
+                      }, ...prev])
+                      setAnnouncementForm({ title: '', message: '' })
+                      alert('Announcement posted!')
+                    } else {
+                      alert('Failed to post announcement')
+                    }
+                  } catch (err) {
+                    console.error('Error posting announcement:', err)
+                    alert('Error posting announcement')
+                  }
+                }}
+                style={{
+                  background: 'linear-gradient(180deg,#6366f1,#4f46e5)',
+                  color: '#fff',
+                  border: 0,
+                  borderRadius: 8,
+                  padding: '6px 12px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  fontSize: 12
+                }}
+                title="Post announcement"
+              >
+                ➤
+              </button>
             </div>
 
             {/* Feed items */}
